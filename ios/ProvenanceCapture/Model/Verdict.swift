@@ -1,7 +1,6 @@
 import Foundation
 
-/// How sizes, identifiers and times read on screen, as web/src/dom.ts and
-/// web/src/verdict.ts write them.
+/// How sizes, identifiers and times read on screen.
 enum Verdict {
     /// The resolutions the server accepts (crates/provenance, 4..=9).
     static let resolutions = 4...9

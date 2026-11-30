@@ -1,6 +1,6 @@
 import Foundation
 
-/// The QR payload the presenter page shows, and that `GET /api/v2/pairing` returns.
+/// The pairing payload that `GET /api/v2/pairing` returns.
 struct PairingPayload: Codable, Equatable, Sendable {
     static let paramNames = ["proving.key", "circuit.r1cs"]
     /// The port `provenance serve` uses for its TLS listener.

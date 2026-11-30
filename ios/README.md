@@ -1,9 +1,8 @@
 # ProvenanceCapture
 
-The native iOS capture app. It makes the same captures as the capture page in
-`web/`, with a different order and three differences.
+The native iOS capture app, the only capture client.
 
-The order is camera first, one step per screen. A first run shows two
+The flow is camera first, one step per screen. A first run shows two
 pages on what the app does, then asks for location, the camera (on a device)
 and the laptop. After that the app opens on the camera. The shutter seals the
 photo on the phone right away: it reads the fix, renders the original from the
@@ -31,7 +30,7 @@ original file, or deleted. "Check a photo" sends a picked photo to the
 laptop's `POST /api/verify` and shows the reader's verdict; the device check
 only passes for devices that laptop has paired.
 
-The differences:
+Three things hold for every capture it makes:
 
 - The device key lives in the Secure Enclave and every signature asks for
   Face ID, Touch ID or the passcode. The app declares this when it pairs,
@@ -352,7 +351,7 @@ lists them.
 
 - The receipt's signed bytes equal, byte for byte,
   `Fixtures/receipt-signed-bytes.json`, which is `JSON.stringify` of the same
-  values as `web/src/receipt.ts` builds them.
+  values.
 - The SPKI and pin of a fixed P-256 key equal what OpenSSL computes, both from
   a CryptoKit key and from a `SecKey`. The pin of a self-signed certificate
   made by OpenSSL reads from an unevaluated `SecTrust`, and still reads after

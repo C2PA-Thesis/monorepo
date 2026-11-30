@@ -84,7 +84,7 @@ flowchart LR
 
 | Path | Contents |
 | --- | --- |
-| `crates/fingerprint` | The lattice fingerprint, built natively for the prover and for WebAssembly for the capture page |
+| `crates/fingerprint` | The lattice fingerprint, built natively for the prover and the app, and for WebAssembly for the benchmark |
 | `crates/fingerprint-ffi` | A C ABI over `crates/fingerprint`, built as a static library for the iOS app |
 | `crates/crop-proof` | The PST crop proof, extracted from HyperVerITAS |
 | `location-proof` | Go CLI for the location proof, built against the zk-Location fork |
@@ -93,7 +93,6 @@ flowchart LR
 | `crates/bench` | The benchmark suite. See [crates/bench/README.md](crates/bench/README.md) |
 | `crates/provenance` | Capture, publish, the HTTP and TLS API, device pairing, reader checks, attacks, and the `provenance` CLI |
 | `ios` | ProvenanceCapture, the native capture app. See [ios/README.md](ios/README.md) |
-| `web` | The capture page a phone's browser opens, and the presenter page the laptop shows |
 | `c2pa` | The first custom assertion round trip with `c2patool` |
 | `scripts` | `setup.sh` once, then `demo.sh phone` or `demo.sh`. `bench.sh` runs the benchmark suite |
 | `deploy` | The dev and prod servers on EC2: `dev` deploys to dev and `main` to prod. See [deploy/README.md](deploy/README.md) |
@@ -113,17 +112,16 @@ flowchart LR
 ## Run
 
 Requires Rust (the toolchain pinned in `rust-toolchain.toml`), Go 1.23 or
-later, Node 22, curl, and for the phone demo ngrok with an auth token
-(`ngrok config add-authtoken <TOKEN>`). The iOS app also needs Xcode (built
+later, and curl. The benchmark's WebAssembly row also needs Node 22. The iOS
+app also needs Xcode (built
 and tested with Xcode 27.2). From the repository root:
 
 ```bash
 scripts/setup.sh
 ```
 
-Builds the CLI, the location prover and both pages, creates the proof
-parameters, the device key and the TLS key the app pins (about 220 MB in
-`.provenance`), and checks ngrok. Run it again at any time; it skips what
+Builds the CLI and the location prover, and creates the proof parameters, the
+device key and the TLS key the app pins (about 220 MB in `.provenance`). Run it again at any time; it skips what
 exists, except the location setup, which it redoes when
 `params/location/version` is not `sealed-hints-v1` (parameters made before the
 hints were sealed).
@@ -134,15 +132,9 @@ hints were sealed).
 scripts/demo.sh phone
 ```
 
-The laptop serves the API and the pages on `127.0.0.1:8791`, the same API with
-TLS on port 8792 of every LAN address for the app, and an ngrok tunnel to port
-8791 for the browser. It opens the presenter page at
-`http://127.0.0.1:8791/screen`, which shows the app's pairing payload as a QR
-code, the capture page's QR code behind "Use a browser instead", and every
-capture as it arrives. macOS may ask whether `provenance` can accept incoming
-connections; the app needs that.
-
-With the app (recommended):
+The laptop serves the API on `127.0.0.1:8791` and the same API with TLS on
+port 8792 of every LAN address for the app. macOS may ask whether
+`provenance` can accept incoming connections; the app needs that.
 
 1. Build the two native libraries once (`ios/scripts/build-go.sh` and
    `ios/scripts/build-rust.sh`), then open `ios/ProvenanceCapture.xcodeproj`
@@ -150,9 +142,9 @@ With the app (recommended):
    team. An iPhone signed with a free Personal Team needs the steps in
    [ios/README.md](ios/README.md#on-an-iphone) once, and a new install from
    Xcode every 7 days.
-2. Connect. The app has no QR scanner. The Simulator fetches the pairing
-   payload from `http://127.0.0.1:8791/api/v2/pairing` by itself and pairs
-   with this laptop. A device build registers with the first server in
+2. Connect. The Simulator fetches the pairing payload from
+   `http://127.0.0.1:8791/api/v2/pairing` by itself and pairs with this
+   laptop. A device build registers with the first server in
    `ios/ProvenanceCapture/Resources/servers.json` instead, with App Attest
    (see [ios/README.md](ios/README.md#registering-with-a-server)). The app
    then downloads the location prover's parameters and checks their SHA-256
@@ -163,18 +155,9 @@ With the app (recommended):
    envelope and the location proof, signs the receipt and uploads the
    original with the proof. The coordinate and the salt stay on the phone.
 4. The laptop verifies the location proof, proves the crop, signs the C2PA
-   manifest and verifies the result. Both screens follow each step.
+   manifest and verifies the result. The app follows each step.
 
-With the browser: choose "Use a browser instead" on the presenter page and scan
-that QR code with the phone's camera. The capture
-page opens over HTTPS through the tunnel and pairs the phone with the code in
-the QR code. The free ngrok plan shows a notice first; tap Visit Site. The
-page uploads the coordinate and the salt with the capture, and the laptop
-makes both proofs, in about 20 s. See [web/README.md](web/README.md).
-
-The presenter page also has a Verify a file tab: drop any PNG, such as a
-forged copy from `out/attacks`, to run the reader checks on it. Ctrl-C stops
-the server and the tunnel. `scripts/serve.sh` is the same command;
+Ctrl-C stops the server. `scripts/serve.sh` is the same command;
 `scripts/publish.sh [ID]` publishes a stored capture from the terminal.
 
 On 2026-10-30 the app path ran end to end in the iOS Simulator against
@@ -207,7 +190,7 @@ provenance verify out/signed.png   # run the reader checks on any file
 provenance attack                  # forge tampered copies and check each outcome
 provenance inspect out/signed.png  # print the assertion
 provenance publish --capture DIR   # prove and publish any capture directory
-provenance serve --web web/dist    # the pages and the API; publishes each upload as it arrives
+provenance serve                   # the API; publishes each upload as it arrives
 provenance devices                 # list the trusted device keys
 provenance devices revoke ID       # stop trusting one, named by a prefix of its id
 ```
@@ -235,7 +218,8 @@ The coordinate is a test input. The cell holds if the signing device computed th
 
 `provenance devices` prints one line per trusted key: its id, its kind
 (`attested: secure-enclave (development)` or `(production)`, `declared:
-secure-enclave` or `software` for the app, `browser` for the capture page,
+secure-enclave` or `software` for the app, `browser` for the browser capture
+page this repository had before,
 `laptop` for the demo's key, `unknown` for keys paired before kinds were
 recorded), its name and when it was paired. A Secure Enclave key shows as
 attested only when its pairing carried an App Attest attestation that this
@@ -261,8 +245,8 @@ A capture is a directory: `original.png` (private), the location witness,
 crop rectangle chosen at capture, the resolution, whether a phone or the demo
 made it, and for the app whether iOS marked the fix as simulated or from an
 accessory). The location witness is `secrets.json` (coordinate, salt and
-hints, mode 0600) when the laptop makes the location proof, as for the demo
-and the capture page, or `location_proof.json` (envelope and proof, public)
+hints, mode 0600) when the laptop makes the location proof, as for the demo,
+or `location_proof.json` (envelope and proof, public)
 when the app made it. `provenance demo` writes one into `out` and publishes it
 there. `provenance publish --capture DIR [--out DIR]` does the same for any
 capture directory, including one a phone uploaded; with `location_proof.json`
@@ -270,28 +254,19 @@ it verifies that proof again instead of proving.
 
 ### Capture from a phone
 
-Two clients capture on a phone. The app in `ios/` keeps its key in the Secure
-Enclave on an iPhone, makes the location proof on the phone and talks to the
-laptop over pinned TLS on the local network ([ios/README.md](ios/README.md)).
-The capture page in `web/`, at `/`, runs in the phone's browser, keeps its key
-in the browser, and sends the coordinate and the salt to the laptop through
-the tunnel ([web/README.md](web/README.md)). The presenter page, at `/screen`,
-is for the laptop.
+The app in `ios/` keeps its key in the Secure Enclave on an iPhone, makes the
+location proof on the phone and talks to the laptop over pinned TLS on the
+local network ([ios/README.md](ios/README.md)).
 
-`provenance serve --web web/dist` serves both pages and the API on
-`127.0.0.1:8791`, the same API with TLS on `0.0.0.0:8792` for the app
-(`--tls-port`, or `--no-tls` to skip it), and prints a pairing code for the
-capture page. The TLS certificate is issued again at each start for the
+`provenance serve` serves the API on `127.0.0.1:8791` and the same API with
+TLS on `0.0.0.0:8792` for the app (`--tls-port`, or `--no-tls` to skip it).
+The TLS certificate is issued again at each start for the
 laptop's current LAN addresses from a key kept in `.provenance/tls/`; the app
 pins the SHA-256 of that key's SubjectPublicKeyInfo, so the pin survives a
-change of network. The app's pairing payload names those LAN addresses; `--app-url
+change of network. The pairing payload names those LAN addresses; `--app-url
 https://<host>:8792` (repeatable) adds one no interface carries, such as a
-cloud instance's public IP behind NAT, and the app tries it first. Browsers
-only allow the camera and geolocation over HTTPS,
-so the capture page reaches the laptop through `ngrok http 8791`;
-`--public-url` gives the tunnel's address to the presenter page for its QR
-code. That QR code holds the pairing code in the URL fragment, which the
-browser does not send to any server. Unless `--no-publish` is given, the
+cloud instance's public IP behind NAT, and the app tries it first. Unless
+`--no-publish` is given, the
 server publishes each accepted upload in the background, one proof at a time,
 and verifies the result as a reader would. `--app-id TEAMID.BUNDLE_ID` (or
 `PROVENANCE_APP_ID`) makes it check the App Attest attestation an iPhone
@@ -305,22 +280,20 @@ built in. With `--devicecheck-key-id` and the `.p8` key in
 `PROVENANCE_DEVICECHECK_KEY`, registration also asks Apple for the risk
 metric and refuses a device above `--max-risk-metric` (10).
 
-The app's pairing payload, which the presenter page also draws as a QR code,
-holds JSON:
+The pairing payload is JSON:
 `{"v":1,"urls":["https://<lan-ip>:8792",...],"pin":"<hex>","token":"<hex>","params":{"proving.key":"<sha256>","circuit.r1cs":"<sha256>"}}`.
 The token is 128 random bits, single use, and expires after 5 minutes. Every
 refused pairing (wrong, used or expired token, or a signature that does not
-match the key) counts, and after 5 the token is replaced. The presenter page
-polls for the current token and redraws the QR code when it changes.
+match the key) counts, and after 5 the token is replaced.
 
-The plain listener sits behind a tunnel, so any route is reachable from the
-internet unless it is marked below. A **Local** route answers only a request
-from a loopback peer that names `localhost` or `127.0.0.1` as its host and
-carries no `X-Forwarded-For` header, which ngrok adds. A request over the LAN
+The plain listener is meant for this machine. Should a tunnel sit in front of
+it, any route would be reachable from the internet unless it is marked below.
+A **Local** route answers only a request from a loopback peer that names `localhost` or `127.0.0.1` as its host and
+carries no `X-Forwarded-For` header, which a tunnel adds. A request over the LAN
 to the TLS listener is never Local. A **Direct** route refuses requests that
 came through the tunnel, so refused attempts from the internet cannot replace
-the token the QR code shows. Nothing private, the original or the secrets, is
-served to anything but a Local request.
+the token the payload holds. The original is never served, and the pairing
+token only to a Local request.
 
 | Call | Only | Effect |
 | --- | --- | --- |
@@ -331,51 +304,40 @@ served to anything but a Local request.
 | `POST /api/v2/register` | | With `--open-registration`, adds the app's key when `challenge` is pending, `signature` verifies over the challenge's UTF-8 bytes, and `attestation` verifies over SHA-256 of `io.github.c2pa-thesis.register.v1\n<challenge>\n<device id>`. The challenge is spent on the first attempt. Refuses validation categories other than 2, 3 and 4, an App Attest key that registered another receipt key, and, with a DeviceCheck key, a risk metric above the ceiling. Answers `{device, kind, note}`. While registration is open, each device may upload 10 captures an hour and uploads are refused (429) while 4 wait for a proof |
 | `GET /api/params/location/{proving.key,circuit.r1cs}` | | The public Groth16 parameters the app proves with, with range requests |
 | `POST /api/v2/captures` | | Stores an app capture (`original_png`, `receipt`, `cell`, `resolution`, `crop`, `accuracy_meters`, `location_proof`, `location: {simulated, accessory}`) with no secrets, after checking it, and starts publishing it |
-| `POST /api/pair` | | Adds the capture page's key (`public_key`, P-256 PEM) when `code` matches the one printed. A key that is already trusted keeps its kind, name and pairing time |
 | `GET /api/devices/{id}` | | Whether a device key id is trusted |
-| `POST /api/cell` | | The H3 cell the location circuit maps `latitude`, `longitude` to at `resolution`, or a refusal for cells it cannot represent or resolutions outside 4 to 9 |
 | `GET /api/cells/{cell}` | | The cell's corners and area, for a map |
-| `POST /api/captures` | | Stores a capture page capture (`original_png` in base64, `secrets`, `receipt`, `cell`, `resolution`, `crop`, `accuracy_meters`) after checking it, and starts publishing it |
 | `GET /api/captures/{id}` | | The capture's phase, its publish and check events, the device kind, and the claim once verified |
 | `GET /api/captures/{id}/signed.png` | | The published file |
 | `POST /api/verify` | | Runs the reader checks on the PNG in the body, up to 8 MiB like every body |
-| `GET /api/session` | Local | The pairing code and the capture page QR code's address |
-| `GET /api/captures` | Local | The newest captures |
-| `GET /api/captures/{id}/original.png` | Local | The private original |
-| `POST /api/captures/{id}/publish` | Local | Publishes the capture again |
 
-Both upload routes refuse a capture unless the fingerprint matches the pixels
-and the receipt is signed by a trusted key. `POST /api/captures` also checks
-that the envelope matches the secrets and that the cell is the one the circuit
-gives for the coordinate at that resolution. `POST /api/v2/captures` checks
-that the cell is at the stated resolution and that `location-proof verify`
-accepts the proof for the receipt's envelope and that cell. Both refuse a
-resolution outside 4 to 9 (`RESOLUTIONS` in
+`POST /api/v2/captures` refuses a capture unless the fingerprint matches the
+pixels and the receipt is signed by a trusted key. It also checks that the
+cell is at the stated resolution and that `location-proof verify` accepts the
+proof for the receipt's envelope and that cell. It refuses a resolution
+outside 4 to 9 (`RESOLUTIONS` in
 `crates/provenance/src/location.rs`). H3's cell statistics table [9] gives an
 average hexagon area of 1,770.35 km² at resolution 4 and 0.105 km² at 9.
 Every refusal is a 400 with `{"error": "..."}`, and every other error on any
 route answers the same body with its own status, such as 413 for a body over
 8 MiB.
-`crates/provenance/tests/serve.rs` exercises the checks, both kinds of
-pairing, token expiry and rotation, the parameter route against the QR
+`crates/provenance/tests/serve.rs` exercises the checks, app pairing, token
+expiry and rotation, the parameter route against the QR
 digests, the TLS listener with the pinned key, an app upload with a proof from
 `location-proof prove` that leaves no secrets on disk, and that nothing private
-answers a request through the tunnel. It runs in CI after setup.
+answers a request through a tunnel. It runs in CI after setup.
 
-The capture page computes the fingerprint itself, with `crates/fingerprint`
-built for `wasm32-unknown-unknown` (`cargo build --profile wasm -p fingerprint
---target wasm32-unknown-unknown`). On an iPhone running iOS 18.7 it took 12.8 s
-across four web workers, with the same digest as the native build, measured on
-2026-09-16. It asks the laptop for the cell (`POST /api/cell`, which calls the
-Go tool's `cell` subcommand). The app links the same Rust code and the same Go
-package as static libraries and computes the fingerprint and the cell itself.
+The app links `crates/fingerprint` and the Go location package as static
+libraries and computes the fingerprint and the cell itself. The fingerprint
+also builds for `wasm32-unknown-unknown` (`cargo build --profile wasm -p
+fingerprint --target wasm32-unknown-unknown`), which the benchmark runs in
+Node. The browser capture page this repository had before ran that build on an
+iPhone running iOS 18.7 in 12.8 s across four web workers, with the same digest
+as the native build, measured on 2026-09-16.
 
 Trusted device keys live in `.provenance/trusted/`, one PEM per key, named by
 key id, with an optional `<id>.json` next to it holding the kind, name and
-pairing time. The first pairing writes it; capture page pairing does not
-replace it, because that pairing shows no possession of the key. Readers only
-use the PEMs. Setup adds the laptop's simulated
-device; pairing or registration adds a phone.
+pairing time. The first pairing writes it. Readers only use the PEMs. Setup
+adds the laptop's simulated device; pairing or registration adds a phone.
 
 ## Reader checks
 
@@ -507,7 +469,7 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
   honest hints with Tokyo's cell, do not satisfy the constraints against
   the honest envelope. The hints are trusted to belong to the sealed
   coordinate only because the signing device computed them: the app on the
-  phone, or the capture page in the browser. The circuit "still does not
+  phone. The circuit "still does not
   derive them from Lat and Lng" (`loc2index32/circuit.go` at `793d561`), and
   `TestSealedCircuitTrustsTheEnvelopeSigner` shows that hints of another
   coordinate, sealed into a new envelope, still satisfy them. The fork's
@@ -544,17 +506,14 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
   9 that contains the point its hints give (on 2026-10-30 one envelope proved
   and verified at resolutions 4, 7 and 9). Whoever holds the secrets can
   therefore publish the capture with a finer or coarser cell than the one
-  chosen at capture. On the capture page path that is the laptop, which
-  receives `secrets.json`, so the photographer's choice of cell size is not
-  protected against it. On the app path the phone makes the proof, the laptop
-  receives a proof for one cell, and `POST /api/v2/captures` and `publish`
-  check the cell against that proof. Every accepted cell still contains the
-  point. On both paths the laptop makes the crop proof from the original, so
-  it chooses the published rectangle.
+  chosen at capture. The app keeps them on the phone and makes the proof
+  there; the laptop receives a proof for one cell, and `POST /api/v2/captures`
+  and `publish` check the cell against that proof. Every accepted cell still
+  contains the point. The laptop makes the crop proof from the original, so it
+  chooses the published rectangle.
 - **Nothing shows a third party where the device key lives.** `demo` signs
   with a key file on the laptop, at a coordinate and time given as inputs. The
-  capture page signs with a browser key that never leaves the browser. The app
-  on an iPhone signs with a Secure Enclave key, which cannot be extracted:
+  app on an iPhone signs with a Secure Enclave key, which cannot be extracted:
   "Not having a mechanism to transfer plain-text key data into or out of the
   Secure Enclave is fundamental to its security" ([10], Overview). But the
   laptop receives a public key and the `kind` the app declares. With
@@ -600,7 +559,7 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
   and uploads the original for the crop proof. The laptop sees the whole
   original, but receives neither the coordinate nor the salt from the app: an
   app capture directory holds `location_proof.json` and no `secrets.json`.
-  The capture page still sends both. A crop proof on the phone was not tried.
+  A crop proof on the phone was not tried.
 - **One edit, at reduced resolution.** Only a rectangular crop of the
   original, optionally turned by a multiple of 90 degrees. Turns by other
   angles, blur and grayscale are not proved. The original is the camera frame scaled down to at most 2^19

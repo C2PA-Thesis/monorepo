@@ -15,8 +15,7 @@ const (
 	demoCell       = "87c2e3020ffffff"
 	demoCoordinate = `"latitude": -34.5478, "longitude": -58.4462`
 	saltOne        = `"salt": "0x0000000000000000000000000000000000000000000000000000000000000001"`
-	// From `location-proof hints` and `commit`; web/test/envelope.test.ts pins
-	// the same values for the TypeScript implementation.
+	// From `location-proof hints` and `commit`.
 	demoHints    = `[3198105316,3205573900,3197634690,1064596499,3205444996,3210356339,3204052702,1063217901]`
 	demoEnvelope = "0x0c5fe416c2846000ee1e623e19158db8cb35dbb69617a5c99ea523839e75ed29"
 	tokyoHints   = `[1050986775,1058361726,1050467460,1064546442,1076804503,1059412339,1064329731,1051727743]`

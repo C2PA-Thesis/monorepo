@@ -25,7 +25,7 @@ sha2 = "0.10"
 [profile.dev.package."*"]
 opt-level = 3
 
-# The fingerprint the capture page loads: one small module, no unwinding.
+# The fingerprint as WebAssembly: one small module, no unwinding.
 [profile.wasm]
 inherits = "release"
 lto = "fat"
