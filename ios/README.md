@@ -233,9 +233,10 @@ laptop started with `--require-attestation` refuses that pairing. Reasons:
   once after 2 seconds with the same key and hash, as Apple asks. The laptop
   needs no internet.
 
-`Config/ProvenanceCapture.entitlements` sets the App Attest environment to
-`development`, so builds attest against Apple's sandbox servers. A TestFlight
-or App Store build needs `production` there
+Debug builds use `Config/ProvenanceCapture.entitlements`, which sets the App
+Attest environment to `development`, so they attest against Apple's sandbox
+servers. Release builds, and so archives for TestFlight or the App Store, use
+`Config/ProvenanceCapture-Release.entitlements`, which sets `production`
 ([App Attest Environment](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment)).
 The server handles both environments. An iPhone with the paid team's App ID
 generated, attested and registered a key against prod on 2026-11-12.

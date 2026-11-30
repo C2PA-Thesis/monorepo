@@ -69,6 +69,21 @@ jobs:
       - name: Check that the project opens
         run: xcodebuild -list -project ProvenanceCapture.xcodeproj
 
+      # An archive builds Release, and TestFlight builds must attest in production.
+      - name: Check the App Attest environment of each configuration
+        run: |
+          check() {
+            file=$(xcodebuild -showBuildSettings -project ProvenanceCapture.xcodeproj \
+              -target ProvenanceCapture -configuration "$1" | awk -F' = ' '/ CODE_SIGN_ENTITLEMENTS = /{print $2}')
+            got=$(/usr/libexec/PlistBuddy -c "Print :com.apple.developer.devicecheck.appattest-environment" "$file")
+            if [ "$got" != "$2" ]; then
+              echo "$1 uses $file with environment '$got', expected '$2'" >&2
+              exit 1
+            fi
+          }
+          check Debug development
+          check Release production
+
       - name: Build the app for the Simulator
         run: >
           xcodebuild build -project ProvenanceCapture.xcodeproj -scheme ProvenanceCapture
