@@ -7,8 +7,9 @@ scripts/bench.sh
 ```
 
 The command builds the code, runs `provenance setup`, and takes every sample.
-The report is at `crates/bench/results/<run id>/report.md`. A full run takes
-about 90 minutes.
+The report is at `crates/bench/results/<run id>/report.md`. The committed runs
+took 1 h 25 min on an Apple M5 Max and 2 h 43 min on an AWS m7i.2xlarge, from
+the start to the last sample.
 
 | Command | What it does |
 | --- | --- |
@@ -107,6 +108,19 @@ Each run writes one directory in `crates/bench/results`:
 | `run.json` | The plan and the environment |
 
 Fixtures and upstream builds go in `target/bench`.
+
+The committed runs:
+
+| Run | Machine | Notes |
+| --- | --- | --- |
+| [`20261106T161115Z-01046cbe`](results/20261106T161115Z-01046cbe/report.md) | Apple M5 Max, macOS, with an iPhone 17 Pro | The harness before #30, with 9 uncommitted paths |
+| [`20261125T155800Z-unknown`](results/20261125T155800Z-unknown/report.md) | AWS m7i.2xlarge (Intel Xeon Platinum 8488C, 8 vCPU, 32 GB), Linux | #30 at `b16ca0c`, added in #32 |
+
+The run id ends in the commit. The m7i.2xlarge run used a copy of the
+repository without its git metadata, so it records the commit as `unknown`; its
+label keeps `b16ca0c`. It skips the phone group, which runs from a Mac. On that
+machine every small operation reads exactly 129.7 MB of peak memory, so read
+those rows as at most 129.7 MB. Why Linux reports that floor is not verified.
 
 ## When something goes wrong
 
