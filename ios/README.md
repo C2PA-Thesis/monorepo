@@ -76,7 +76,7 @@ the project.
 | | Simulator | Device |
 |---|---|---|
 | Device key | software P-256 key in the Keychain (`kind: software`) | Secure Enclave, `.privateKeyUsage` and `.userPresence` (`kind: secure-enclave`) |
-| App Attest | none: the app does not call it, and the laptop shows `software` | an attestation at each pairing, verified by a laptop with `--app-id`; needs a paid team (see [App Attest](#app-attest)) |
+| App Attest | none: the app does not call it, and the laptop shows `software` | an attestation at each registration, verified by the server; needs a paid team (see [App Attest](#app-attest)) |
 | Connecting | pairs on its own with the payload from `http://127.0.0.1:8791/api/v2/pairing` | registers on its own with the first server in `servers.json`, with App Attest |
 | Photo | bundled `sample.jpg`, or the photo library | the app's own camera session, no photo library |
 | Location | Xcode's simulated location or a GPX file, sent with `simulated: true` | GPS; a fix that iOS marks as simulated by software is refused |
@@ -197,28 +197,30 @@ minutes.
 
 ## App Attest
 
-On a device, before it sends `POST /api/v2/pair`, the app creates an App
-Attest key (`DCAppAttestService.generateKey`) and asks Apple to attest it
-with `clientDataHash = SHA256("io.github.c2pa-thesis.pair.v2\n" + token +
-"\n" + device id)`, the single-use token from the QR code and the id of the
-receipt key (`Crypto/AppAttest.swift`). The attestation goes in the pairing
-request as `attestation: {key_id, object}`. A new App Attest key is made at
-each pairing: the app makes no assertions afterwards, so it keeps no key id.
+On a device the app registers with a server built into it (see
+[Registering with a server](#registering-with-a-server)). Before it sends
+`POST /api/v2/register`, it creates an App Attest key
+(`DCAppAttestService.generateKey`) and asks Apple to attest it with
+`clientDataHash = SHA256("io.github.c2pa-thesis.register.v1\n" + challenge +
+"\n" + device id)`, the single-use challenge from `POST /api/v2/challenge`
+and the id of the receipt key (`Crypto/AppAttest.swift`). The attestation
+goes in the register request as `attestation: {key_id, object}`. A new App
+Attest key is made at each registration: the app makes no assertions
+afterwards, so it keeps no key id.
 Apple recommends to "limit new key generation" ([Establishing your app's
 integrity](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity),
 Start over on reinstallation) to help detect fraud, which this project does
 not assess.
 
-The attested key is App Attest's own, not the receipt key. What the laptop
+The attested key is App Attest's own, not the receipt key. What the server
 verifies, and what it does not, is in
 [crates/app-attest](../crates/app-attest/README.md). In short: that an
-instance of this App ID, on Apple hardware, asked to pair this receipt key
-with this token. That the receipt key is in the Secure Enclave follows from
-the app's code. Any build signed by the team attests the same.
+instance of this App ID, on Apple hardware, asked to register this receipt
+key with this challenge. That the receipt key is in the Secure Enclave
+follows from the app's code. Any build signed by the team attests the same.
 
-When the device cannot attest, the app pairs without it, and the laptop shows
-the key as declared. A
-laptop started with `--require-attestation` refuses that pairing. Reasons:
+When the device cannot attest, the app does not register and shows why.
+Reasons:
 
 - The Simulator never calls App Attest. Apple's page for `isSupported` does
   not say what it returns there; it says that on a Mac "the value is false"
@@ -230,8 +232,7 @@ laptop started with `--require-attestation` refuses that pairing. Reasons:
 - No internet on the phone: `attestKey` "accesses a remote Apple server"
   ([Establishing your app's integrity](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity),
   Certify the key pairs as valid). On `serverUnavailable` the app retries
-  once after 2 seconds with the same key and hash, as Apple asks. The laptop
-  needs no internet.
+  once after 2 seconds with the same key and hash, as Apple asks.
 
 `Config/ProvenanceCapture.entitlements` sets the App Attest environment to
 `development`, so builds attest against Apple's sandbox servers. A TestFlight
@@ -324,15 +325,12 @@ is hard to reach on purpose (`seal`, `sealFailed`, `sendFailed`, `rejected`,
 ## Wire format
 
 The app follows the v2 formats of the shared spec: pairing payload, `POST
-/api/v2/pair`, `POST /api/v2/captures` with `location_proof` and
+/api/v2/pair`, `POST /api/v2/register`, `POST /api/v2/captures` with `location_proof` and
 `location: {simulated, accessory}` and no secrets. The receipt's signed bytes
 are written by hand in `Receipt.signedBytes`, in the field order of
 `crates/provenance/src/receipt.rs`, never with `JSONEncoder`, whose key order
 is not specified.
 
-If `/api/v2/pairing` answers 404, the Simulator falls back to
-`/api/v2/session`, an older Local route that wraps the same payload as
-`{"qr", "expires_in"}`, and takes its `qr` field.
 
 The envelope commits to the coordinate, the salt and the eight trigonometric
 hints, which `zkloc_hints` computes on the phone with the same Go code as

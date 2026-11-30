@@ -116,7 +116,7 @@ To build the app for these servers, fill `servers.json` with each environment's 
 (the stack output `Address`, as `https://<ip>:8792`) and the pin the deploy prints
 (`live at https://<ip>:8792, pin <pin>`).
 
-## Pairing with the QR code
+## The presenter page
 
 `/screen` and the pairing token only answer on the instance itself. To open them from a
 laptop with access to the account:
@@ -126,7 +126,8 @@ aws ssm start-session --target <instance id> --document-name AWS-StartPortForwar
   --parameters portNumber=8791,localPortNumber=8791
 ```
 
-Then open `http://localhost:8791/screen` and scan the QR code with the app.
+Then open `http://localhost:8791/screen` to follow captures. The app has no QR scanner: it
+registers on its own, as above.
 
 ## Checked on prod
 

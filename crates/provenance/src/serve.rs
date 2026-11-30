@@ -249,15 +249,6 @@ pub struct AppQr {
     pub params: ParamDigests,
 }
 
-/// `GET /api/v2/session`: the payload with its expiry in the body.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct AppSession {
-    /// Encoded as JSON in the QR code, as is.
-    pub qr: AppQr,
-    /// Seconds until the token expires and is replaced.
-    pub expires_in: u64,
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CellRequest {
@@ -490,7 +481,6 @@ impl Server {
             .route("/api/session", get(session))
             .route("/api/pair", post(pair))
             .route("/api/v2/pairing", get(app_pairing))
-            .route("/api/v2/session", get(app_session))
             .route("/api/v2/pair", post(app_pair))
             .route("/api/v2/server", get(server_info))
             .route("/api/v2/challenge", post(challenge))
@@ -556,25 +546,26 @@ impl Server {
         })
     }
 
-    /// What the presenter page puts in the app's QR code. An expired token
-    /// is replaced here, so the page always shows one that works.
-    pub fn app_session(&self) -> Result<AppSession> {
+    /// What the presenter page puts in the app's QR code, and the seconds
+    /// until its token expires. An expired token is replaced here, so the
+    /// page always shows one that works.
+    pub fn app_qr(&self) -> Result<(AppQr, u64)> {
         let lan = self
             .lan
             .as_ref()
             .context("the TLS listener for the app is not running")?;
         let params = self.param_digests()?;
         let (token, expires_in) = self.pairing().current();
-        Ok(AppSession {
-            qr: AppQr {
+        Ok((
+            AppQr {
                 v: 1,
                 urls: lan.urls.clone(),
                 pin: lan.pin.clone(),
                 token,
                 params,
             },
-            expires_in: expires_in.as_secs(),
-        })
+            expires_in.as_secs(),
+        ))
     }
 
     fn app_pair(&self, request: AppPairRequest) -> Result<Paired> {
@@ -792,9 +783,9 @@ impl Server {
         Ok(self.workspace.devices().is_trusted(device))
     }
 
-    /// What kind of key signed a capture: the sidecar's, or a guess for keys
-    /// trusted before sidecars existed, when only the laptop and the capture
-    /// page paired. The laptop's key is known either way, as `devices` knows it.
+    /// What kind of key signed a capture: the sidecar's, or for a key without
+    /// one, a guess from how the capture was made. The laptop's key is known
+    /// either way, as `devices` knows it.
     fn device_kind(&self, device: &str, source: Source) -> Option<DeviceKind> {
         if let Some(info) = self.workspace.devices().info(device) {
             return Some(info.kind);
@@ -1265,27 +1256,21 @@ async fn pair(
 /// The bare QR payload, for the presenter page and for the Simulator, which
 /// reaches this laptop's 127.0.0.1 and fetches it instead of scanning.
 async fn app_pairing(_: Local, State(server): State<Arc<Server>>) -> Result<Response, ApiError> {
-    let session = blocking(move || server.app_session()).await?;
+    let (qr, expires_in) = blocking(move || server.app_qr()).await?;
     Ok((
         [
             (
                 header::HeaderName::from_static(EXPIRES_IN),
-                header::HeaderValue::from(session.expires_in),
+                header::HeaderValue::from(expires_in),
             ),
             (
                 header::CACHE_CONTROL,
                 header::HeaderValue::from_static("no-store"),
             ),
         ],
-        Json(session.qr),
+        Json(qr),
     )
         .into_response())
-}
-
-/// The payload and its expiry in one body, for clients that predate
-/// `/api/v2/pairing`.
-async fn app_session(_: Local, State(server): State<Arc<Server>>) -> ApiResult<AppSession> {
-    Ok(Json(blocking(move || server.app_session()).await?))
 }
 
 async fn app_pair(

@@ -13,17 +13,6 @@ struct PairingPayload: Codable, Equatable, Sendable {
     let params: [String: String]
 
     /// `requireAddress` is false in the Simulator, which reaches the Mac on localhost.
-    static func parse(_ text: String, requireAddress: Bool = true) throws -> PairingPayload {
-        let payload: PairingPayload
-        do {
-            payload = try JSONDecoder().decode(PairingPayload.self, from: Data(text.trimmingCharacters(in: .whitespacesAndNewlines).utf8))
-        } catch {
-            throw CaptureError("this is not a pairing code from provenance serve")
-        }
-        try payload.validate(requireAddress: requireAddress)
-        return payload
-    }
-
     func validate(requireAddress: Bool = true) throws {
         guard v == 1 else { throw CaptureError("pairing code version \(v) is not supported; update the app") }
         guard HexText.isLowercase(pin, count: 64) else { throw CaptureError("the pairing code has no valid certificate pin") }

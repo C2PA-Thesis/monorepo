@@ -10,8 +10,14 @@ final class WireTests: XCTestCase {
         #"{"v":1,"urls":\#(urls),"pin":"\#(pin)","token":"\#(token)","params":{"proving.key":"\#(paramHash)","circuit.r1cs":"\#(paramHash)"}}"#
     }
 
+    private func decoded(_ text: String, requireAddress: Bool = true) throws -> PairingPayload {
+        let payload = try JSONDecoder().decode(PairingPayload.self, from: Data(text.utf8))
+        try payload.validate(requireAddress: requireAddress)
+        return payload
+    }
+
     func testParsesThePairingPayload() throws {
-        let parsed = try PairingPayload.parse(payload())
+        let parsed = try decoded(payload())
         XCTAssertEqual(parsed.serverURLs, [URL(string: "https://192.168.1.20:8792")!])
         XCTAssertEqual(parsed.pin, pin)
         XCTAssertEqual(parsed.params["circuit.r1cs"], paramHash)
@@ -79,15 +85,15 @@ final class WireTests: XCTestCase {
     }
 
     func testRejectsBadPairingPayloads() {
-        XCTAssertThrowsError(try PairingPayload.parse("hello"))
-        XCTAssertThrowsError(try PairingPayload.parse(payload(token: "short")))
-        XCTAssertThrowsError(try PairingPayload.parse(payload(urls: #"["http://192.168.1.20:8791"]"#)))
+        XCTAssertThrowsError(try decoded("hello"))
+        XCTAssertThrowsError(try decoded(payload(token: "short")))
+        XCTAssertThrowsError(try decoded(payload(urls: #"["http://192.168.1.20:8791"]"#)))
     }
 
     func testTheSimulatorAcceptsAPayloadWithNoLANAddress() throws {
-        let parsed = try PairingPayload.parse(payload(urls: "[]"), requireAddress: false)
+        let parsed = try decoded(payload(urls: "[]"), requireAddress: false)
         XCTAssertTrue(parsed.serverURLs.isEmpty)
-        XCTAssertThrowsError(try PairingPayload.parse(payload(urls: "[]")))
+        XCTAssertThrowsError(try decoded(payload(urls: "[]")))
     }
 
     func testOnlyConnectFailuresCountAsNeverConnected() {
