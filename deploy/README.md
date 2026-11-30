@@ -128,15 +128,22 @@ aws ssm start-session --target <instance id> --document-name AWS-StartPortForwar
 
 Then open `http://localhost:8791/screen` and scan the QR code with the app.
 
+## Checked on prod
+
+On 2026-11-30, on the prod instance:
+
+- `/var/lib/provenance` is the 20 GB data volume, mounted.
+- The DeviceCheck key comes from SSM: `serve` starts with `register  open, risk metric at most 10`.
+- An iPhone registered on 2026-11-12 with an App Attest attestation from the development
+  environment, and its Apple receipt carried a risk metric of 2.
+- `678K8MRCKG` has App Store provisioning profiles, so it is the paid Developer Program team.
+
+Five demo runs and their times are in
+[`measurements/2026-11-30-prod-demo.md`](measurements/2026-11-30-prod-demo.md).
+
 ## Not verified
 
-- The data volume on a real instance: the mount, the copy from the root volume, and that a
-  replaced instance gets the same volume back. The runner test has no such device and skips
-  it.
-- That the instance role reads the SecureString with `ssm:GetParameter` alone, through the
-  default `aws/ssm` key.
-- That `678K8MRCKG`, the Team ID in SSM, is the paid Developer Program team's. Xcode shows
-  the same ID for the Personal Team. The App ID, and so every attestation's RP ID, depends
-  on it.
-- Registration from an iPhone against either server: no App Attest attestation and no Apple
-  receipt with a risk metric has reached one yet.
+- That a replaced instance gets the same data volume back. The runner test has no such
+  device and skips it.
+- Registration from a TestFlight or App Store build, which attests in the production
+  environment.

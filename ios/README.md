@@ -233,14 +233,12 @@ laptop started with `--require-attestation` refuses that pairing. Reasons:
   once after 2 seconds with the same key and hash, as Apple asks. The laptop
   needs no internet.
 
-The project has no App Attest entitlement. Builds from Xcode use the
-development environment without it: "If you omit the entitlement during
-development, your app uses the App Attest sandbox servers by default"
+`Config/ProvenanceCapture.entitlements` sets the App Attest environment to
+`development`, so builds attest against Apple's sandbox servers. A TestFlight
+or App Store build needs `production` there
 ([App Attest Environment](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment)).
-A TestFlight or App Store build would use production, as the same page says.
-Not verified on a device: whether the paid team's App ID needs the App Attest
-capability turned on for `generateKey` to work. If it fails, add the
-capability under Signing and Capabilities.
+The server handles both environments. An iPhone with the paid team's App ID
+generated, attested and registered a key against prod on 2026-11-12.
 
 ## Registering with a server
 
