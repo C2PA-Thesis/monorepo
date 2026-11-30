@@ -1,15 +1,23 @@
 name: scripts
 
 on:
+  # Written out twice: actionlint 1.7.7 reads no YAML anchors.
   push:
-    paths: &paths
+    paths:
       - 'scripts/**'
       - 'ios/scripts/**'
+      - 'c2pa/scripts/**'
       - 'crates/fingerprint-ffi/c/*.sh'
       - 'docs/security/*/*.sh'
       - '.github/workflows/scripts.yml'
   pull_request:
-    paths: *paths
+    paths:
+      - 'scripts/**'
+      - 'ios/scripts/**'
+      - 'c2pa/scripts/**'
+      - 'crates/fingerprint-ffi/c/*.sh'
+      - 'docs/security/*/*.sh'
+      - '.github/workflows/scripts.yml'
 
 jobs:
   shellcheck:
@@ -20,4 +28,5 @@ jobs:
       - name: Lint every script
         run: >
           shellcheck --external-sources --source-path=SCRIPTDIR
-          scripts/*.sh ios/scripts/*.sh crates/fingerprint-ffi/c/*.sh docs/security/*/*.sh
+          scripts/*.sh ios/scripts/*.sh c2pa/scripts/*.sh crates/fingerprint-ffi/c/*.sh
+          docs/security/*/*.sh

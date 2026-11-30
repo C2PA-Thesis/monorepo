@@ -49,13 +49,30 @@ parameters=$(jq -n --arg url "s3://$RELEASES_BUCKET/$key" --arg dir "$dir" '{
 command=$(aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript \
   --comment "release $REVISION" --parameters "$parameters" --query Command.CommandId --output text)
 
+# Bounded below the job's 45 minutes so a stuck command or a failing API ends
+# with a message. Right after send-command the invocation may not exist yet,
+# so a few failed calls in a row are expected.
 status=Pending
-while :; do
+errors=0
+for _ in $(seq 240); do
   sleep 10
-  status=$(aws ssm get-command-invocation --command-id "$command" --instance-id "$INSTANCE_ID" \
-    --query Status --output text 2>/dev/null || echo Pending)
+  if status=$(aws ssm get-command-invocation --command-id "$command" --instance-id "$INSTANCE_ID" \
+    --query Status --output text 2>&1); then
+    errors=0
+  else
+    errors=$((errors + 1))
+    [ "$errors" -lt 30 ] ||
+      { echo "Session Manager failed 30 times in a row: $status" >&2; exit 1; }
+    status=Pending
+  fi
   case "$status" in Pending | InProgress | Delayed) ;; *) break ;; esac
 done
+case "$status" in
+  Pending | InProgress | Delayed)
+    echo "release.sh still $status after 40 minutes (command $command)" >&2
+    exit 1
+    ;;
+esac
 output=$(aws ssm get-command-invocation --command-id "$command" --instance-id "$INSTANCE_ID" \
   --query '[StandardOutputContent, StandardErrorContent]' --output text)
 echo "$output"
