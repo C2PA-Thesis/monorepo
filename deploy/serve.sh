@@ -35,4 +35,4 @@ if token=$(curl -sf --max-time 2 -X PUT "$imds/api/token" -H 'X-aws-ec2-metadata
 fi
 export PROVENANCE_APP_ID=${PROVENANCE_APP_ID:-$team.$bundle}
 exec "$release/bin/provenance" --home "$data/home" serve \
-  --captures "$data/captures" --web "$release/web" "${args[@]}"
+  --captures "$data/captures" "${args[@]}"

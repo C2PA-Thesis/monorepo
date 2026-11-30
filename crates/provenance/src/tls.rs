@@ -1,8 +1,9 @@
 //! The certificate the phone app reaches the laptop with on the local network.
 //!
 //! The app does not check it against a certificate authority: it pins the
-//! SHA-256 of the key's SubjectPublicKeyInfo, which it reads from the QR code
-//! on the presenter page. Only the key is long lived. The certificate is
+//! SHA-256 of the key's SubjectPublicKeyInfo, which it gets with the
+//! server's address (the pairing payload, or its server list). Only the key
+//! is long lived. The certificate is
 //! issued again from it whenever `serve` starts, for the addresses the laptop
 //! has at that moment, so moving to another network keeps the pin.
 
