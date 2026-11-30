@@ -57,6 +57,3 @@ echo
 echo "==> outputs in out/"
 echo "    $OUT              signed image"
 echo "    out/read-back.json  manifest read back from the image"
-echo
-echo "==> manual step: upload $OUT to https://contentcredentials.org/verify"
-echo "    and record the result in the README."

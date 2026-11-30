@@ -31,7 +31,7 @@ fi
 
 echo "==> test certificates"
 # SDK sample certs. Public, not a trust chain, not committed.
-# Pinned to the c2patool release: cli/sample no longer exists on c2pa-rs main.
+# Pinned to the c2patool release: c2pa-rs main has no cli/sample.
 SAMPLES="repos/$REPO/contents/cli/sample"
 REF="ref=c2patool-${C2PATOOL_VERSION}"
 mkdir -p "$ROOT/certs" "$ROOT/fixtures"
