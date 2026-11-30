@@ -5,7 +5,7 @@ import Foundation
 import Observation
 import UIKit
 
-/// One row of a progress list.
+/// The state of one seal or send step.
 enum RowState: Equatable {
     case idle, running, done, failed
 }
@@ -128,10 +128,9 @@ final class CaptureFlow {
 
     // The laptop
     private(set) var laptop: CaptureStatus?
-    /// "Queued" or "Reconnecting…" while following.
+    /// "Waiting for the server" or "Reconnecting…" while following.
     private(set) var laptopNotice: String?
     private(set) var storedOnly = false
-    private(set) var runningSince: [String: Date] = [:]
     private(set) var outcome: Outcome?
     let gallery = Gallery()
 
@@ -463,7 +462,6 @@ final class CaptureFlow {
         pairFailed = true
     }
 
-
     // MARK: 2. Shutter and seal
 
     func photoTaken(_ data: Data, at time: Date, fix injected: Fix? = nil) {
@@ -511,7 +509,7 @@ final class CaptureFlow {
             let receipt = try await run(step, mine) {
                 try Receipt.sign(fingerprint: fingerprint, envelope: envelope, capturedAt: capturedAt, key: key)
             }
-            // A beat on the finished list before the review replaces it.
+            // A beat on the loader before the review replaces it.
             try await Task.sleep(for: .milliseconds(600))
             guard mine == photos else { return }
             shot = Shot(photo: photo, capturedAt: capturedAt, fix: fix)
@@ -527,7 +525,7 @@ final class CaptureFlow {
         }
     }
 
-    /// Runs `work` off the main actor as one row of the seal list.
+    /// Runs `work` off the main actor as one seal step.
     private func run<T: Sendable>(_ step: SealStep, _ mine: Int, _ work: @escaping @Sendable () throws -> T) async throws -> T {
         try Task.checkCancellation()
         sealSteps[step] = .running
@@ -603,7 +601,6 @@ final class CaptureFlow {
         laptop = nil
         laptopNotice = nil
         storedOnly = false
-        runningSince = [:]
         outcome = nil
     }
 
@@ -787,7 +784,6 @@ final class CaptureFlow {
                     return
                 }
                 laptop = current
-                noteRunning()
                 if !current.phase.isRunning { break }
                 laptopNotice = current.phase == .queued ? "Waiting for the server" : nil
                 try? await Task.sleep(for: .milliseconds(700))
@@ -798,13 +794,6 @@ final class CaptureFlow {
         }
     }
 
-    private func noteRunning() {
-        for group in timeline {
-            for item in group.items {
-                if case .running = item.state, runningSince[item.id] == nil { runningSince[item.id] = .now }
-            }
-        }
-    }
 
     /// How long a laptop may stay unreachable while the app follows a capture.
     static let laptopPatience: TimeInterval = 60
@@ -834,13 +823,6 @@ final class CaptureFlow {
                 message: "It's verified and saved on the server.",
                 detail: describe(error)))
         }
-    }
-
-    /// The published cell's outline: the one already drawn when it is the chosen cell.
-    var publishedArea: Outline? {
-        guard case .accepted(let claim, _, _) = outcome else { return nil }
-        if let area, area.cell == claim.cell { return area }
-        return try? Native.library.outline(claim.cell)
     }
 }
 

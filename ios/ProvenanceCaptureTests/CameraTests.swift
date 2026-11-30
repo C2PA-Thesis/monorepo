@@ -3,8 +3,8 @@ import XCTest
 @testable import ProvenanceCapture
 
 final class CameraTests: XCTestCase {
-    /// Before this guard, the shutter on a camera that never started raised
-    /// "No active and enabled video connection" and killed the app.
+    /// capturePhoto raises an uncatchable Objective-C exception with no active
+    /// video connection, so takePhoto must throw first.
     func testShutterOnACameraThatNeverStartedThrows() async {
         do {
             _ = try await Camera().takePhoto()

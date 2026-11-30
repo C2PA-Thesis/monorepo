@@ -23,8 +23,8 @@ int main(int argc, char **argv) {
   static uint8_t planes[3][FINGERPRINT_MAX_PIXELS], ours[3][FINGERPRINT_MAX_PIXELS];
   static uint8_t out[FINGERPRINT_BYTES];
 
-  /* The same formula as the Rust and TypeScript test image, written out
-     again so the check does not only trust fingerprint_test_image. */
+  /* The formula of the Rust test image (crates/fingerprint/src/image.rs),
+     written out again so the check does not only trust fingerprint_test_image. */
   for (size_t channel = 0; channel < 3; channel++)
     for (size_t i = 0; i < FINGERPRINT_MAX_PIXELS; i++)
       ours[channel][i] = (uint8_t)((i * 7 + channel * 13 + (i >> 9)) & 0xff);

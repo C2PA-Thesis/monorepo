@@ -260,10 +260,6 @@ mod tests {
 
     use super::*;
 
-    fn hash_channel(pixels: &[u8]) -> Vec<F> {
-        parallel_map(HASH_ROWS, |row| hash_row(pixels, row))
-    }
-
     #[test]
     fn rows_are_deterministic_and_distinct() {
         let pixels = [1, 2, 3, 4];
@@ -327,6 +323,7 @@ mod tests {
         let start = (HASH_ROWS + 5) * ELEMENT_BYTES;
         assert_eq!(rows, binary[start..start + rows.len()]);
     }
+
     /// The 4:3 original of a 12 MP photo, the size the app sends, so the
     /// page and the app can pin a size that is not a power of two.
     #[test]

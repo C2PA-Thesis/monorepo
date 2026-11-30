@@ -33,14 +33,15 @@ pub unsafe extern "C" fn hash_rows(
     hash_rows_into(pixels, rows, out);
 }
 
-/// The most pixels an original may have, so the page does not repeat it.
+/// The most pixels an original may have. The web test checks the page's copy
+/// against it.
 #[no_mangle]
 pub extern "C" fn max_pixels() -> usize {
     MAX_PIXELS
 }
 
 /// Fills `out` with `len` values of one channel of the test image, for the
-/// page's self-test.
+/// web test.
 ///
 /// # Safety
 /// `out` must point to `len` writable bytes.

@@ -28,7 +28,7 @@ pub struct Attack {
     tamper: fn(&mut Evidence, &Forger) -> Result<()>,
 }
 
-/// Most attacks must be rejected by one check. The accepted ones show what the
+/// Most attacks must be rejected by one check. The accepted one shows what the
 /// pipeline trusts instead of checking: the device key and what it signs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "outcome", content = "check", rename_all = "kebab-case")]

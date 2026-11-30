@@ -15,7 +15,7 @@ struct VerifiedMark: View {
     }
 }
 
-/// The PoC's ring spinner: a faint ring with a colored arc.
+/// A ring spinner: a faint ring with a colored arc.
 struct Spinner: View {
     var color = Theme.signal
     @State private var turning = false
@@ -61,7 +61,7 @@ struct Chip: View {
 
 /// A short message with a colored mark: what went wrong or needs attention.
 struct Callout: View {
-    enum Tone { case danger, warn, signal }
+    enum Tone { case danger, warn }
     let tone: Tone
     let title: String
     var message: String?
@@ -87,7 +87,6 @@ struct Callout: View {
         switch tone {
         case .danger: "exclamationmark.circle.fill"
         case .warn: "exclamationmark.triangle.fill"
-        case .signal: "info.circle.fill"
         }
     }
 
@@ -95,7 +94,6 @@ struct Callout: View {
         switch tone {
         case .danger: Theme.danger
         case .warn: Theme.warn
-        case .signal: Theme.signal
         }
     }
 
@@ -103,7 +101,6 @@ struct Callout: View {
         switch tone {
         case .danger: Theme.dangerSoft
         case .warn: Theme.warnSoft
-        case .signal: Theme.signalSoft
         }
     }
 }

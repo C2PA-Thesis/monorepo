@@ -34,8 +34,8 @@ const MAX_CONSECUTIVE_FAILURES: u32 = 3;
 const ERROR_TAIL_BYTES: usize = 600;
 /// A fixture is one full publish, which takes one crop proof.
 const PREPARE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
-/// Samples back to back heat the machine: crop proofs slowed by 8% in two
-/// minutes and by more over a run, and rests of 30 s removed that.
+/// Samples back to back heat the machine and slow the crop proofs. A rest as
+/// long as the sample, up to this, keeps them level.
 const MAX_REST: Duration = Duration::from_secs(20);
 const SETTLE_WAIT: Duration = Duration::from_secs(5 * 60);
 const SETTLE_POLL: Duration = Duration::from_secs(15);

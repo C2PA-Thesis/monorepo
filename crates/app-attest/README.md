@@ -115,7 +115,8 @@ the key id in the header and the Team ID and issue time in the claims.
 
 - The development aaguid. [1] and [3] say `appattestdevelop`; [4] says
   "expect to find the value `appattestsandbox`". This crate accepts
-  `appattestdevelop` only. Not verified yet on a device.
+  `appattestdevelop` only. An iPhone registered against prod with a
+  development attestation on 2026-11-12.
 - [3] gives the "Expected public key SHA256 hash" as `inGjK2Jb...`, which is
   not the key id `zgSY9YSD...`. The SHA-256 of the uncompressed point, which
   step 4 asks for, computed with OpenSSL, is `zgSY9YSD...`, so this crate
@@ -162,10 +163,10 @@ cargo test -p app-attest --all-features
 
 CI: `.github/workflows/app-attest.yml`.
 
-Not verified yet: an attestation made by our app on an iPhone, and a
-`RECEIPT` from Apple's server. When there are, they belong next to Apple's
-sample as fixtures. Whether a development receipt chains to the same root is
-not known.
+An attestation made by our app on an iPhone and a `RECEIPT` from Apple's
+server ran against prod on 2026-11-12 (development environment, risk metric
+2). Neither is kept as a fixture. Whether a development receipt chains to the
+same root is not known.
 
 ## References
 

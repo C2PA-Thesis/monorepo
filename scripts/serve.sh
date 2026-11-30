@@ -52,7 +52,7 @@ else
   echo "      port $TLS_PORT, once this laptop joins a network (then restart this script)"
 fi
 echo "    Simulator: the app reads the pairing payload from http://127.0.0.1:$PORT/api/v2/pairing"
-echo "    browser: scan the small one with the phone's camera; the phone may show an ngrok notice first"
+echo "    browser: choose \"Use a browser instead\" and scan that QR code with the phone's camera; the phone may show an ngrok notice first"
 echo "    macOS may ask whether provenance can accept incoming connections: allow it for the app"
 ( sleep 1.5; open_url "$screen" ) &
 

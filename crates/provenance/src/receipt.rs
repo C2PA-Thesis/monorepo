@@ -137,8 +137,8 @@ impl DeviceKey {
 }
 
 /// The device public keys a reader accepts: one PEM file per key in a
-/// directory, named by key id. Setup adds the laptop's simulated device and
-/// pairing adds the phone's.
+/// directory, named by key id. Setup adds the laptop's simulated device, and
+/// pairing or registration adds the phone's.
 pub struct TrustedKeys(Vec<(String, VerifyingKey)>);
 
 impl TrustedKeys {

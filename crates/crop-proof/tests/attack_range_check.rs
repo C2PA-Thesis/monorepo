@@ -1,6 +1,6 @@
-//! Security analysis, attack A3. The range check drew its challenges before
-//! the sorted vector H was committed, so a forger could pick H after seeing
-//! them. H is now committed first, and the forged crop is rejected.
+//! Security analysis, attack A3. The forger picks the sorted vector H for
+//! challenges it guesses, since H is committed before they are drawn. The
+//! verifier rejects its range check.
 
 use ark_bls12_381::Fr as F;
 use ark_ff::UniformRand;
@@ -12,7 +12,7 @@ use crop_proof::{
 use rand::{RngCore, SeedableRng};
 
 #[test]
-#[ignore = "proves over 2^19 pixels; run with --release --features attack-hooks -- --ignored"]
+#[ignore = "proves over 2^19 pixels; run with: cargo test --release -p crop-proof -- --ignored"]
 fn forged_crop_of_another_picture_is_rejected() {
     let mut rng = rand::rngs::StdRng::seed_from_u64(7);
     let params = tempfile::tempdir().unwrap();
@@ -20,7 +20,7 @@ fn forged_crop_of_another_picture_is_rejected() {
     let prover = ProverParams::load(params.path()).unwrap();
     let verifier = VerifierParams::load(params.path()).unwrap();
 
-    // The honest capture: the device signed this fingerprint.
+    // The honest original and its fingerprint.
     let channels = std::array::from_fn(|_| {
         let mut pixels = vec![0u8; ORIGINAL.pixels()];
         rng.fill_bytes(&mut pixels);

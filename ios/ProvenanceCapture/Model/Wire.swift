@@ -67,8 +67,9 @@ struct AppAttestation: Encodable, Equatable, Sendable {
     }
 }
 
-/// `GET /api/v2/server`: the QR payload without the token. It comes over the
-/// pinned connection, so the digests are as good as the QR code's.
+/// `GET /api/v2/server`: the QR payload without the token and the pin, plus
+/// whether registration is open. It comes over the pinned connection, so the
+/// digests are as good as the QR code's.
 struct ServerInfo: Decodable, Equatable, Sendable {
     let v: Int
     let urls: [String]
@@ -196,7 +197,7 @@ struct CaptureUpload: Encodable, Sendable {
         try container.encode(cell, forKey: .cell)
         try container.encode(resolution, forKey: .resolution)
         try container.encode(crop, forKey: .crop)
-        // Left out when there is no turn, so a crop alone still uploads to a laptop that predates turns.
+        // Left out when there is no turn; the server defaults it to zero.
         if turn != .zero { try container.encode(turn, forKey: .turn) }
         // The server wants an explicit null, not a missing key.
         try container.encode(accuracyMeters, forKey: .accuracyMeters)

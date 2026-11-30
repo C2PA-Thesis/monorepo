@@ -1,7 +1,7 @@
 import Foundation
 
 /// A server this build registers with, without a QR code. Its address and the
-/// pin of its TLS key come from `servers.json`, which the deploy fills in.
+/// pin of its TLS key come from `servers.json`.
 struct KnownServer: Codable, Equatable, Sendable, Identifiable {
     let name: String
     let urls: [String]
@@ -13,7 +13,7 @@ struct KnownServer: Codable, Equatable, Sendable, Identifiable {
         urls.compactMap(URL.init(string:)).filter { $0.scheme == "https" && $0.host != nil }
     }
 
-    /// An entry the deploy has not filled in yet is left out.
+    /// An entry without a name, an https address or a pin is left out.
     var isUsable: Bool {
         !name.isEmpty && HexText.isLowercase(pin, count: 64) && !serverURLs.isEmpty
     }

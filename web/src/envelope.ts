@@ -5,7 +5,7 @@
 // hints are encoded as the circuit takes them: IEEE-754 bits of float32.
 
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex } from "@noble/hashes/utils.js";
 
 /// The BN254 scalar field modulus.
 const P = 21888242871839275222246405745257275088548364400416034343698204186575808495617n;
@@ -103,5 +103,3 @@ function fromBytes(bytes: Uint8Array): bigint {
 function toHex(value: bigint): string {
   return `0x${value.toString(16).padStart(64, "0")}`;
 }
-
-export { hexToBytes };

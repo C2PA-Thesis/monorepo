@@ -153,7 +153,7 @@ private struct Ending<Content: View>: View {
     }
 }
 
-/// The published photo and the one thing it proves: when, and roughly where.
+/// The published photo with its verified mark and when it was taken.
 struct VerifiedView: View {
     let image: UIImage?
     let takenAt: String

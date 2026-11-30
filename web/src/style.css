@@ -1,5 +1,4 @@
-/* Tokens. The same values drive the iOS app. Color carries meaning only:
-   ok, bad, warn. Everything else is ink on paper. */
+/* Tokens. Color carries meaning only: ok, bad, warn. Everything else is ink on paper. */
 
 :root {
   color-scheme: light;
@@ -13,7 +12,6 @@
   --line: #e8e8e5;
   --line-strong: #d6d6d2;
   --ok: #157f3b;
-  --ok-soft: rgb(21 127 59 / 8%);
   --bad: #b42318;
   --bad-soft: rgb(180 35 24 / 8%);
   --warn: #9a6700;
@@ -55,7 +53,6 @@
     --line: #262628;
     --line-strong: #3a3a3c;
     --ok: #3fb96b;
-    --ok-soft: rgb(63 185 107 / 12%);
     --bad: #f06a5f;
     --bad-soft: rgb(240 106 95 / 12%);
     --warn: #e0a43a;
@@ -77,8 +74,7 @@ body {
 }
 
 h1,
-h2,
-h3 {
+h2 {
   margin: 0;
   font-weight: 600;
   line-height: 1.25;
@@ -143,8 +139,7 @@ code,
   font-variant-numeric: tabular-nums;
 }
 
-/* Buttons: one primary (ink) per region, the rest secondary. 15/600 on
-   every page; only the presenter's tabs and the text links are 13/500. */
+/* Buttons: one primary (ink) per region, the rest secondary. */
 
 button,
 .button {
@@ -240,15 +235,6 @@ input[type="range"] {
   border-radius: var(--r-pill);
 }
 
-.pill.ok {
-  color: var(--ok);
-  background: var(--ok-soft);
-}
-
-.pill.bad {
-  color: var(--bad);
-  background: var(--bad-soft);
-}
 
 .pill.warn {
   color: var(--warn);

@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 
 import { envelope, hints, radiansBits } from "../src/envelope";
 
-// Produced by `location-proof hints` and `location-proof commit` on 2026-10-30
-// with the sealed-hints zk-Location fork (branch c2p-77-sealed-hints).
+// Produced by `location-proof hints` and `location-proof commit` with the
+// sealed-hints zk-Location fork (branch c2p-77-sealed-hints).
 const VECTORS = [
   [-34.5478, -58.4462, "0x0000000000000000000000000000000000000000000000000000000000000001", [0xbe9f36e4, 0xbf112d0c, 0xbe980882, 0x3f747413, 0xbf0f3584, 0xbf5a2673, 0xbef9f6de, 0x3f5f6aed], "0x0c5fe416c2846000ee1e623e19158db8cb35dbb69617a5c99ea523839e75ed29"],
   [35.6812, 139.7671, "0x00a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f", [0x3ea4c917, 0x3f15517e, 0x3e9cdc84, 0x3f73b08a, 0x402ebb97, 0x3f255973, 0x3f706203, 0x3eb0177f], "0x2f07c934e38791f372d5f081c79b6ec8a1f264bb0222e9190167ab2497d69ce5"],

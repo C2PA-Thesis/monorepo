@@ -58,7 +58,6 @@ final class WireTests: XCTestCase {
     }
 
     func testTheBundledServerListLoads() {
-        // Empty until the deploy fills in addresses and pins.
         XCTAssertNotNil(Bundle.main.url(forResource: "servers", withExtension: "json"))
         XCTAssertTrue(KnownServers.all.allSatisfy(\.isUsable))
     }

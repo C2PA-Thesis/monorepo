@@ -7,7 +7,7 @@ release=$(cd "$(dirname "$0")/.." && pwd)
 root=${PROVENANCE_ROOT:-/opt/provenance}
 data=${PROVENANCE_DATA:-/var/lib/provenance}
 user=provenance
-# The data volume env.yml attaches. Absent off EC2, and on stacks from before it.
+# The data volume env.yml attaches. Absent off EC2 and on stacks without one.
 device=${PROVENANCE_DATA_DEVICE:-/dev/sdf}
 
 # Mounts the data volume at $data, formatting it the first time and moving
