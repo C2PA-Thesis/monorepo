@@ -12,9 +12,11 @@ dismissed when new commits land, so a review always covers what will merge.
 
 ## Merging
 
-Squash and merge only. Merge commits and rebase merges are disabled.
+Squash and merge, with one exception: a pull request from `dev` to `main`
+merges with a merge commit, or `main` gets commits `dev` lacks (see
+[deploy/README.md](../deploy/README.md)). Rebase merges are disabled.
 
-The squash commit takes its title from the pull request title and its body from
+A squash commit takes its title from the pull request title and its body from
 the pull request description. That makes the description the durable record, so
 write it for someone reading `git log` a year from now with no access to GitHub.
 
@@ -26,12 +28,13 @@ request title.
 ```
 feat(c2pa): add capture and verify pipeline
 fix(zklp): correct the scalar field modulus
-docs(readme): document the PEM certificate gotcha
+docs(c2pa): document the PEM certificate gotcha
 chore(ci): pin the c2patool version
 ```
 
-Allowed scopes are the top level folders and Rust crates plus `docs`, `ci` and
-`repo`. Adding a folder or crate means adding its scope to `commitlint.config.mjs`.
+Allowed scopes are the top level folders and Rust crates, plus `ci` and `repo`.
+`zklp` and `hyperveritas` are still accepted because past commits use them.
+Adding a folder or crate means adding its scope to `commitlint.config.mjs`.
 
 ## Signing
 
