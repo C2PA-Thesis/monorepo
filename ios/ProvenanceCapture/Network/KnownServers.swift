@@ -1,6 +1,6 @@
 import Foundation
 
-/// A server this build registers with, without a QR code. Its address and the
+/// A server this build registers with, without pairing. Its address and the
 /// pin of its TLS key come from `servers.json`.
 struct KnownServer: Codable, Equatable, Sendable, Identifiable {
     let name: String

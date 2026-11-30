@@ -1,5 +1,4 @@
-//! Registration without pairing, for a server the phone cannot scan a QR
-//! code from. The app asks for a challenge, attests its App Attest key over
+//! Registration without pairing, for a server the phone has no token for. The app asks for a challenge, attests its App Attest key over
 //! the challenge and the receipt key's id, and the server trusts the receipt
 //! key when Apple's attestation verifies. With a DeviceCheck key the server
 //! also asks Apple for the risk metric and refuses a device with too many
@@ -90,7 +89,7 @@ pub struct RegisterRequest {
     pub attestation: AppAttestation,
 }
 
-/// `GET /api/v2/server`: the QR payload without the token and the pin, plus
+/// `GET /api/v2/server`: the pairing payload without the token and the pin, plus
 /// whether registration is open. The app reaches it over the pinned
 /// connection, so it trusts the digests.
 #[derive(Debug, Serialize, Deserialize)]

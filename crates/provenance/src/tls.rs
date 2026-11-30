@@ -27,7 +27,7 @@ use crate::capture::write_private;
 const KEY: &str = "key.pem";
 const CERTIFICATE: &str = "cert.pem";
 
-/// What the TLS listener serves, and what the QR code tells the app.
+/// What the TLS listener serves, and what the pairing payload tells the app.
 pub struct Tls {
     pub config: Arc<ServerConfig>,
     /// SHA-256 of the SubjectPublicKeyInfo DER, hex.

@@ -94,7 +94,7 @@ enum Command {
         /// Serve only on 127.0.0.1, without the app's TLS listener.
         #[arg(long)]
         no_tls: bool,
-        /// Another https address for the app's QR code, tried first, such as a
+        /// Another https address for the pairing payload, tried first, such as a
         /// public IP no interface carries. Repeatable.
         #[arg(long = "app-url", value_name = "URL", conflicts_with = "no_tls")]
         app_urls: Vec<String>,

@@ -321,8 +321,8 @@ Every refusal is a 400 with `{"error": "..."}`, and every other error on any
 route answers the same body with its own status, such as 413 for a body over
 8 MiB.
 `crates/provenance/tests/serve.rs` exercises the checks, app pairing, token
-expiry and rotation, the parameter route against the QR
-digests, the TLS listener with the pinned key, an app upload with a proof from
+expiry and rotation, the parameter route against the pairing
+payload's digests, the TLS listener with the pinned key, an app upload with a proof from
 `location-proof prove` that leaves no secrets on disk, and that nothing private
 answers a request through a tunnel. It runs in CI after setup.
 
@@ -330,9 +330,9 @@ The app links `crates/fingerprint` and the Go location package as static
 libraries and computes the fingerprint and the cell itself. The fingerprint
 also builds for `wasm32-unknown-unknown` (`cargo build --profile wasm -p
 fingerprint --target wasm32-unknown-unknown`), which the benchmark runs in
-Node. The browser capture page this repository had before ran that build on an
-iPhone running iOS 18.7 in 12.8 s across four web workers, with the same digest
-as the native build, measured on 2026-09-16.
+Node. On an iPhone running iOS 18.7 the same build ran in Safari in 12.8 s
+across four web workers, with the same digest as the native build (measured on
+2026-09-16).
 
 Trusted device keys live in `.provenance/trusted/`, one PEM per key, named by
 key id, with an optional `<id>.json` next to it holding the kind, name and

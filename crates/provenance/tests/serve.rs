@@ -341,8 +341,8 @@ fn test_lan() -> Lan {
     }
 }
 
-/// `GET /api/v2/pairing` from the laptop: the raw body, which the QR code
-/// holds as is, and the seconds its token has left.
+/// `GET /api/v2/pairing` from the laptop: the raw body as the app
+/// reads it, and the seconds its token has left.
 async fn app_pairing(router: &Router) -> (String, u64) {
     let request = Request::get("/api/v2/pairing")
         .header(header::HOST, "127.0.0.1:8791")
@@ -539,7 +539,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
     let wrong = "0".repeat(32);
 
     // Attempts from the internet are refused before they count, so they
-    // cannot replace the token the QR code shows.
+    // cannot replace the current token.
     for _ in 0..serve::PAIRING_ATTEMPTS {
         let request = Request::post("/api/v2/pair")
             .header(header::CONTENT_TYPE, "application/json")
@@ -598,7 +598,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
 
 #[tokio::test]
 #[ignore = "needs `provenance setup`; run with --ignored"]
-async fn serves_the_parameters_the_qr_code_names() {
+async fn serves_the_parameters_the_pairing_payload_names() {
     let home = scratch_home(&real_home());
     let captures = tempfile::tempdir().unwrap();
     let router = Arc::new(

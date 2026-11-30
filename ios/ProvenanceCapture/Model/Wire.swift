@@ -56,9 +56,9 @@ struct AppAttestation: Encodable, Equatable, Sendable {
     }
 }
 
-/// `GET /api/v2/server`: the QR payload without the token and the pin, plus
-/// whether registration is open. It comes over the pinned connection, so the
-/// digests are as good as the QR code's.
+/// `GET /api/v2/server`: the pairing payload without the token and the pin,
+/// plus whether registration is open. It comes over the pinned connection, so
+/// the digests are as good as the pairing payload's.
 struct ServerInfo: Decodable, Equatable, Sendable {
     let v: Int
     let urls: [String]

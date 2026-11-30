@@ -75,7 +75,7 @@ pub const PAIRING_ATTEMPTS: u32 = 5;
 pub const TLS_PORT: u16 = 8792;
 
 /// Header of `/api/v2/pairing`: seconds until its token expires, so the body
-/// stays exactly the QR payload.
+/// stays exactly the pairing payload.
 pub const EXPIRES_IN: &str = "x-expires-in";
 
 type Listener = Box<dyn Fn(&Status) + Send + Sync>;
@@ -125,7 +125,7 @@ pub struct Paired {
     pub note: Option<String>,
 }
 
-/// The app pairs with a token from the QR code and shows that it holds the
+/// The app pairs with a token from `GET /api/v2/pairing` and shows that it holds the
 /// private key by signing the token.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -154,7 +154,7 @@ pub struct AppAttestation {
     pub object: String,
 }
 
-/// What the app attests when it pairs: the token from the QR code and the id
+/// What the app attests when it pairs: the pairing token and the id
 /// of the key that will sign its receipts. The token is single use, so the
 /// attestation cannot be replayed for another pairing or another key.
 pub fn pairing_client_data(token: &str, device: &str) -> Vec<u8> {
@@ -170,7 +170,7 @@ pub struct Lan {
     pub pin: String,
 }
 
-/// The addresses the app's QR code names: `extra` first, then one per
+/// The addresses the pairing payload names: `extra` first, then one per
 /// interface address. `extra` is for addresses no interface carries, like a
 /// cloud instance's public IP behind NAT. The app pins the key instead of
 /// checking the host name, so any host that reaches the listener works.
@@ -206,7 +206,7 @@ pub struct ParamDigests {
     pub circuit: String,
 }
 
-/// What the app's QR code holds, and what `GET /api/v2/pairing` returns.
+/// The pairing payload, what `GET /api/v2/pairing` returns.
 /// Field order is the wire order.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -976,7 +976,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Local {
 
 /// A request that did not come through the tunnel: from the local network,
 /// or from this laptop (the Simulator). App pairing asks for it, so refused
-/// attempts from the internet cannot replace the token the QR code shows.
+/// attempts from the internet cannot replace the current token.
 pub struct Direct;
 
 impl<S: Send + Sync> FromRequestParts<S> for Direct {
@@ -1052,8 +1052,8 @@ impl<S: Send + Sync> FromRequest<S> for RawBody {
     }
 }
 
-/// The bare QR payload, for the Simulator, which reaches this laptop's
-/// 127.0.0.1 and fetches it instead of scanning.
+/// The bare pairing payload, for the Simulator, which reaches this laptop's
+/// 127.0.0.1.
 async fn app_pairing(_: Local, State(server): State<Arc<Server>>) -> Result<Response, ApiError> {
     let (qr, expires_in) = blocking(move || server.app_qr()).await?;
     Ok((
@@ -1104,7 +1104,8 @@ async fn register(
 
 fn not_registering() -> ApiError {
     ApiError::not_found(
-        "this server does not register devices; pair with the QR code instead".to_string(),
+        "this server does not register devices; pair with a token from /api/v2/pairing instead"
+            .to_string(),
     )
 }
 
@@ -1255,9 +1256,9 @@ impl Pairing {
                 return Ok(());
             }
             (false, _, _) => {
-                "the pairing token is wrong or was used already; scan the QR code again".to_string()
+                "the pairing token is wrong or was used already; fetch a new one from /api/v2/pairing".to_string()
             }
-            (true, true, _) => "the pairing token expired; scan the QR code again".to_string(),
+            (true, true, _) => "the pairing token expired; fetch a new one from /api/v2/pairing".to_string(),
             (true, false, Err(reason)) => reason,
         };
         self.failures += 1;

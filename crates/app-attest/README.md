@@ -20,7 +20,7 @@ App Attest certifies a key of its own, which the device "automatically stores
 [...] in the Secure Enclave" ([2], Create a key pair). That key is not the
 P-256 key that signs the app's receipts. At pairing the app passes
 `clientDataHash = SHA256("io.github.c2pa-thesis.pair.v2\n" + token + "\n" +
-device_id)`, where `token` is the single-use token from the QR code and
+device_id)`, where `token` is the single-use token from `GET /api/v2/pairing` and
 `device_id` the SHA-256 of the receipt key's SubjectPublicKeyInfo. The laptop
 builds the same bytes from the token it issued and the public key in the same
 request (`pairing_client_data` in `crates/provenance/src/serve.rs`,
@@ -28,7 +28,7 @@ request (`pairing_client_data` in `crates/provenance/src/serve.rs`,
 hash). The token is 16 random bytes, as Apple asks: "The challenge should be
 at least 16 bytes in length" ([2], Certify the key pairs as valid).
 
-To register without a QR code the app passes
+To register without a pairing token the app passes
 `SHA256("io.github.c2pa-thesis.register.v1\n" + challenge + "\n" + device_id)`,
 where `challenge` is 32 random bytes in base64 from `POST /api/v2/challenge`
 (`registration_client_data` in `crates/provenance/src/register.rs`,
