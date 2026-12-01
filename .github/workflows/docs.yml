@@ -1,13 +1,17 @@
 name: docs
 
 on:
+  # Written out twice: actionlint 1.7.7 reads no YAML anchors.
   push:
-    paths: &paths
+    paths:
       - 'docs/**'
       - 'crates/crop-proof/src/lattice.rs'
       - '.github/workflows/docs.yml'
   pull_request:
-    paths: *paths
+    paths:
+      - 'docs/**'
+      - 'crates/crop-proof/src/lattice.rs'
+      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 jobs:
@@ -16,13 +20,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      # The writing rules ban em dashes; in LaTeX "---" also renders as one.
-      - name: Refuse em dashes
-        run: |
-          if grep -rnI $'\xe2\x80\x94' docs || grep -rn -- '---' docs --include='*.tex'; then
-            exit 1
-          fi
 
       # The PDF is committed so readers can open it on GitHub. Its metadata holds
       # the MD5 of the source it was built from.

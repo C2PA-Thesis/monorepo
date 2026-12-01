@@ -1,8 +1,9 @@
 name: app-attest
 
 on:
+  # Written out twice: actionlint 1.7.7 reads no YAML anchors.
   push:
-    paths: &paths
+    paths:
       - 'crates/app-attest/**'
       # The pairing and registration checks that call the verifier.
       - 'crates/provenance/src/serve.rs'
@@ -13,13 +14,25 @@ on:
       - 'rust-toolchain.toml'
       - '.github/workflows/app-attest.yml'
   pull_request:
-    paths: *paths
+    paths:
+      - 'crates/app-attest/**'
+      # The pairing and registration checks that call the verifier.
+      - 'crates/provenance/src/serve.rs'
+      - 'crates/provenance/src/register.rs'
+      - 'crates/provenance/src/devices.rs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/app-attest.yml'
   workflow_dispatch:
 
 jobs:
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -35,9 +48,14 @@ jobs:
       - name: Verifier tests
         run: cargo test -p app-attest --all-features
 
+      # A filter that matches no test passes, so each step also checks the count.
       - name: Pairing with an attestation
-        run: cargo test -p provenance --lib -- attest
+        run: |
+          cargo test -p provenance --lib -- attest | tee test.log
+          grep -qE '^test result: ok\. [1-9][0-9]* passed' test.log
 
       # Forged attestations, and a fake Apple answering with forged receipts.
       - name: Registration
-        run: cargo test -p provenance --lib -- register
+        run: |
+          cargo test -p provenance --lib -- register | tee test.log
+          grep -qE '^test result: ok\. [1-9][0-9]* passed' test.log

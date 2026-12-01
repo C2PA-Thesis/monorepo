@@ -1,0 +1,37 @@
+name: location-proof
+
+on:
+  push:
+    paths: ['location-proof/**', '.github/workflows/location-proof.yml']
+  pull_request:
+    paths: ['location-proof/**', '.github/workflows/location-proof.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: location-proof
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: location-proof/go.mod
+          cache-dependency-path: location-proof/go.sum
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "not formatted with gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test ./...

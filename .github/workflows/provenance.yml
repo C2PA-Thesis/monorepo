@@ -1,19 +1,31 @@
 name: provenance
 
 on:
+  # Written out twice: actionlint 1.7.7 reads no YAML anchors.
   push:
-    paths: &paths
+    paths:
       - 'crates/**'
       - '!crates/bench/results/**'
       # crates/fingerprint-ffi tests and links against this header.
       - 'ios/Frameworks/include/fingerprint.h'
       - 'location-proof/**'
+      - 'scripts/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.github/workflows/provenance.yml'
   pull_request:
-    paths: *paths
+    paths:
+      - 'crates/**'
+      - '!crates/bench/results/**'
+      # crates/fingerprint-ffi tests and links against this header.
+      - 'ios/Frameworks/include/fingerprint.h'
+      - 'location-proof/**'
+      - 'scripts/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/provenance.yml'
   workflow_dispatch:
 
 jobs:
@@ -23,6 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # provenance setup builds location-proof with Go. Its own checks are in
+      # location-proof.yml.
       - uses: actions/setup-go@v5
         with:
           go-version-file: location-proof/go.mod
@@ -38,12 +52,9 @@ jobs:
           cargo fmt --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo clippy -p crop-proof --all-targets --features attack-hooks -- -D warnings
-          cd location-proof && test -z "$(gofmt -l .)" && go vet ./...
 
       - name: Unit tests
-        run: |
-          cargo test --workspace
-          cd location-proof && go test ./...
+        run: cargo test --workspace
 
       - name: Link the C header the app uses against the fingerprint staticlib
         run: crates/fingerprint-ffi/c/check.sh
@@ -65,14 +76,11 @@ jobs:
       - name: Accept a signed capture through the API and reject tampered ones
         run: cargo test --release -p provenance --test serve -- --ignored
 
-      - name: Publish and verify the sample photo
-        run: ./target/release/provenance demo
+      - name: Publish and verify the sample photo, then run every attack
+        run: scripts/demo.sh
 
       - name: Publish and verify it turned a quarter turn
         run: ./target/release/provenance demo --turn 1 --out out/turned
-
-      - name: Run every attack and check its expected outcome
-        run: ./target/release/provenance attack
 
       # A third party replaces the published crop; the reader must reject it.
       - name: Republish forged crops of the demo file

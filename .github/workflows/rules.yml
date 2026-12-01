@@ -1,0 +1,27 @@
+name: rules
+
+# The writing rules cover every file in the repository, so this runs on every
+# change instead of filtering by path.
+on:
+  push:
+  pull_request:
+
+jobs:
+  writing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # rules/writing.md bans em dashes; in LaTeX "---" also renders as one.
+      # Third-party texts, lock files and recorded bench output are left out.
+      - name: Refuse em dashes
+        run: |
+          set +e
+          git grep -nI -e $'\xe2\x80\x94' -- . ':!*.lock' ':!*package-lock.json' \
+            ':!*go.sum' ':!*LICENSE' ':!*/OFL-*.txt' ':!crates/bench/results'
+          dash=$?
+          git grep -n -e '---' -- '*.tex'
+          tex=$?
+          # git grep exits 1 when nothing matches; 0 is a match, more is an error.
+          [ "$dash" -eq 1 ] && [ "$tex" -eq 1 ]
