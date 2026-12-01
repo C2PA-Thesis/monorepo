@@ -30,7 +30,7 @@ use serde::Serialize;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Publish a photo with a crop proof and a location proof in its C2PA manifest, and verify it"
+    about = "Publish a photo with a device receipt, a crop proof and a location proof in its C2PA manifest, and verify it"
 )]
 struct Cli {
     /// Where the location prover, proof parameters and keys live.
@@ -142,7 +142,7 @@ enum Command {
         #[arg(long)]
         cell: Option<String>,
     },
-    /// Forge tampered copies of a demo run; each must be rejected by the expected check.
+    /// Forge tampered copies of a demo run and verify each; all but one must be rejected by a given check.
     Attack {
         /// Directory of the demo run to tamper with.
         #[arg(long, default_value = "out")]
@@ -452,7 +452,7 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// One line on the laptop's terminal each time a capture changes phase.
+/// Prints a capture's progress on the laptop's terminal as it changes phase.
 fn serve_listener(json: bool) -> impl Fn(&Status) + Send + Sync + 'static {
     move |status| {
         if json {

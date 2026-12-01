@@ -2,10 +2,12 @@
 //! fingerprinted original, turned by a multiple of 90 degrees.
 //!
 //! Extracted from HyperVerITAS (<https://github.com/C2PA-Thesis/HyperVerITAS>
-//! at 798554f, MIT, see LICENSE). The original has any size up to 2^19
-//! pixels, taken from its signed fingerprint; the rectangle is a public input
-//! of the proof, and so is the turn. The fingerprint itself lives in the `fingerprint` crate,
-//! shared with the capture device.
+//! at 798554f, MIT, see LICENSE). That commit is our fork of
+//! glgreiner/HyperVerITAS at 915c48a, plus a file-based crop proof CLI.
+//! The original has any size up to 2^19 pixels, taken from its signed
+//! fingerprint; the rectangle is a public input of the proof, and so is the
+//! turn. The fingerprint itself lives in the `fingerprint` crate, shared with
+//! the capture device.
 
 use std::fmt;
 
@@ -24,9 +26,7 @@ mod params;
 mod wire;
 
 pub use crop::{prove, verify};
-pub use fingerprint::{
-    Fingerprint, RgbImage, Size, ALGORITHM as FINGERPRINT_ALGORITHM, MAX_PIXELS,
-};
+pub use fingerprint::{Fingerprint, RgbImage, Size, MAX_PIXELS};
 pub use params::{setup, setup_with_rng, ProverParams, VerifierParams};
 
 /// Names the parameter set, which the crop statement does not change.

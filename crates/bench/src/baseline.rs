@@ -1,6 +1,7 @@
 //! Upstream code on this machine: HyperVerITAS and ZKLP as published, and the
-//! fingerprint the capture page runs. Each builds into the run's scratch
-//! space. A baseline that cannot build is skipped; it never stops the run.
+//! fingerprint the capture page runs. Each builds once into
+//! `target/bench/upstream`, shared between runs. A baseline that cannot build
+//! is skipped; it never stops the run.
 
 use std::{
     env, fs, iter,

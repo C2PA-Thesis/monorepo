@@ -13,9 +13,10 @@
 //!
 //! The server listens twice. The plain listener on 127.0.0.1 runs behind a
 //! tunnel for the capture page, so every route is reachable from the internet
-//! unless it asks for [`Local`]. The TLS listener faces the local network for
-//! the app, which pins its key. Nothing private (the original, the secrets,
-//! the pairing secrets) is served to a request from either.
+//! unless it asks for [`Local`] or [`Direct`]. The TLS listener faces the
+//! local network for the app, which pins its key. The original and the
+//! pairing secrets are served only to the laptop itself ([`Local`]); the
+//! secrets are never served.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -83,8 +84,8 @@ pub const PAIRING_ATTEMPTS: u32 = 5;
 
 /// How long the capture page pairing refuses every code after
 /// [`PAIRING_ATTEMPTS`] wrong ones. The code never changes and is reachable
-/// through the tunnel, so this is what keeps it from being guessed: at five
-/// guesses a minute, half of the million codes take about 70 days.
+/// through the tunnel, so this is what slows guessing: at five guesses a
+/// minute, half of the million codes take about 70 days.
 pub const CODE_COOLDOWN: Duration = Duration::from_secs(60);
 
 /// The default port of the TLS listener for the app.
@@ -99,8 +100,8 @@ type Listener = Box<dyn Fn(&Status) + Send + Sync>;
 pub struct Server {
     workspace: Workspace,
     captures: PathBuf,
-    /// Shown on the laptop and typed on the phone, so only someone at the
-    /// laptop can add a trusted key through the tunnel.
+    /// Shown on the laptop and typed on the phone: pairing through the tunnel
+    /// takes this code.
     pairing_code: String,
     code_attempts: Mutex<Cooldown>,
     /// The app's counterpart to the pairing code, shown only in the QR code.
@@ -146,10 +147,11 @@ pub struct PairRequest {
 #[derive(Serialize)]
 pub struct Paired {
     pub device: String,
-    /// The kind as the laptop now shows it. App pairing only.
+    /// The kind as the laptop shows it. Absent for the capture page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// Why an attestation that came with the pairing was not checked.
+    /// What this server did not check: the attestation at pairing, or the
+    /// risk metric at registration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -341,8 +343,8 @@ impl Phase {
     }
 }
 
-/// The public view of one capture. It carries nothing the published file
-/// does not, apart from the GPS accuracy the phone reported.
+/// The public view of one capture: nothing of the original, the coordinate or
+/// the salt.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Status {
     pub id: String,

@@ -9,9 +9,9 @@
  * Planes are len bytes in row-major order, from 1 to FINGERPRINT_MAX_PIXELS:
  * the pixel at (x, y) is index y * width + x. The hash depends only on the
  * pixel sequence, so the caller signs the width and height with it. The
- * functions keep no global state, are safe to
- * call from any thread, block until done and use every core, so call them
- * off the main thread. Constants are literals so Swift imports them.
+ * functions keep no global state, are safe to call from any thread, block
+ * until done and use every core, so call them off the main thread. Constants
+ * are literals so Swift imports them.
  */
 #ifndef FINGERPRINT_H
 #define FINGERPRINT_H

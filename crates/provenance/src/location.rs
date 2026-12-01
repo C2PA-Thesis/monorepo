@@ -11,7 +11,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::capture::{Coordinate, Secrets};
 
-/// H3 resolutions a capture may claim, everywhere: the API, publishing and
+/// H3 resolutions a capture may claim, checked at capture, by the API and by
 /// the reader. At 4 a cell averages about 1,770 km², at 9 about 0.1 km² (H3
 /// cell statistics). Coarser says little about the place; finer is close to
 /// the accuracy a phone reports for its fix and narrows the place more than a

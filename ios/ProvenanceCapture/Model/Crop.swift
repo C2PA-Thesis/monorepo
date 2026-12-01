@@ -44,9 +44,6 @@ struct CropRect: Codable, Equatable, Hashable, Sendable {
     }
 
     func isWhole(in size: OriginalSize) -> Bool { self == .whole(size) }
-
-    /// "512×512 at (0, 0)", as the web page and the CLI describe a crop.
-    var text: String { "\(width)×\(height) at (\(x), \(y))" }
 }
 
 /// Quarter turns clockwise applied to the cropped pixels, 0 to 3, as `Turn`

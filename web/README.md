@@ -8,9 +8,9 @@ Two pages, served by `provenance serve --web web/dist`.
   that never leaves the browser, and uploads the capture with the coordinate,
   the salt, the hints, the crop rectangle and the turn. The laptop then makes both proofs. The page follows
   it as it proves, signs and verifies, and ends on the verified file.
-- **Presenter page** (`screen.html`, at `/screen`). What the laptop shows. A
-  large QR code that pairs the iOS app and a smaller one that opens the
-  capture page and pairs the browser, every capture with its private original
+- **Presenter page** (`screen.html`, at `/screen`). What the laptop shows.
+  One QR code for the app and, behind "Use a browser instead", one that opens
+  the capture page and pairs the browser, every capture with its private original
   next to its published crop, the proofs and reader checks as they run, the
   cell on a map, and a tab that verifies any dropped PNG. Its calls only
   answer on the laptop itself.

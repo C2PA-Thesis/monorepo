@@ -149,7 +149,7 @@ fn swapi(b: &mut [Vec<BigInt>], lambda: &mut [Vec<BigInt>], d: &mut [BigInt], k:
     d[k - 1] = bnew;
 }
 
-/// In-place integer LLL with delta = 3/4. Returns the reduced basis and its
+/// Integer LLL with delta = 3/4. Returns the reduced basis and its
 /// Gram-Schmidt data.
 fn lll_integer(mut b: Vec<Vec<BigInt>>) -> Reduced {
     let n = b.len();
@@ -241,8 +241,7 @@ fn gram_schmidt_vectors(basis: &[Vec<BigInt>], mu: &[Vec<Rat>]) -> Vec<Vec<Rat>>
 ///
 /// Builds the kernel lattice `{x : c.x = 0 (mod p)}`, a determinant-`p` lattice
 /// whose entries stay near `p`, reduces it, then runs Babai nearest-plane on a
-/// particular solution to pull it down to a short coset representative. The
-/// result is verified mod `p` before returning.
+/// particular solution to pull it down to a short coset representative.
 pub fn solve_congruence(c: &[BigInt], t: &BigInt, p: &BigInt) -> Option<Vec<BigInt>> {
     let k = c.len();
     let pivot = c

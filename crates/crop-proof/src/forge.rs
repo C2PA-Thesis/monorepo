@@ -1,19 +1,17 @@
-//! Security analysis: forgers for attacks A2 and A3.
+//! Security analysis: forgers for attacks A2 and A3. The tests check that
+//! the verifier rejects both.
 //!
-//! A2 (`substitute_crop`): the crop challenges were drawn before the published
-//! image was absorbed, so anyone could replay them from the public proof and
-//! find another image with the same claim. The transcript now starts from a
-//! hash of the statement, published pixels included, so the substituted image
-//! meets other challenges and the verifier rejects it.
+//! A2 (`substitute_crop`): replays the crop challenges from a public proof
+//! and fits another image to the same claim. That needs challenges that do
+//! not depend on the published pixels. The transcript starts from a hash of
+//! the statement, published pixels included, so the substituted image meets
+//! other challenges.
 //!
-//! A3 (`forge_crop_proof`): a dishonest prover for the range-check bug.
-//! The range check drew its challenges `offset` and `mix` before the sorted
-//! vector H was committed, so a prover could pick H after seeing them and
-//! satisfy the product check for channel values outside 0..=255. Without that
-//! bound, the fingerprint `A x = h` has solutions with huge entries, and any
-//! published crop could be proven against an honest fingerprint. H is now
-//! committed first, so the forger has to pick H before the challenges exist
-//! and the verifier rejects its range check.
+//! A3 (`forge_crop_proof`): a dishonest prover that picks the sorted vector H
+//! of the range check for known challenges `offset` and `mix`, to pass the
+//! product check with channel values outside 0..=255. Without that bound the
+//! fingerprint `A x = h` has solutions with huge entries. H is committed
+//! before the challenges, so the forger has to guess them.
 //!
 //! Both forgers work on crops without a turn. Only built with the
 //! `attack-hooks` feature. The honest prover is untouched.
@@ -195,7 +193,7 @@ pub fn forge_crop_proof(
 }
 
 /// Field values whose fingerprint is `hash` and whose `rect` is `target`.
-pub fn forged_channel(
+fn forged_channel(
     original: Size,
     rect: Rect,
     base: &[u8],
@@ -344,8 +342,8 @@ fn prove_forged(
     })
 }
 
-/// The range check with H chosen after `offset` and `mix`, which the honest
-/// verifier allows because H is absorbed into the transcript only later.
+/// The range check with H picked for the challenges the transcript gives
+/// before H is appended. The verifier draws them after H, so they differ.
 fn forged_range(
     channel: &Poly,
     pcs: &MultilinearProverParam<Bls12_381>,
@@ -363,9 +361,8 @@ fn forged_range(
         )?,
     ];
 
-    // H must be picked after seeing offset and mix, but the transcript now
-    // takes H first. The best the forger can do is pick H for the challenges
-    // the transcript would give without it, which the verifier never draws.
+    // offset and mix depend on H, so the forger picks H for the challenges
+    // the transcript would give without it. The verifier never draws those.
     let mut guess = transcript.clone();
     let offset = challenge(&mut guess, b"alpha")?;
     let mix = challenge(&mut guess, b"alpha")?;
@@ -407,8 +404,8 @@ fn forged_range(
 }
 
 /// A sorted vector H (`counts` in this crate), and H shifted by the generator
-/// order of the lookup, such that
-/// the product of `H + offset + mix * shifted` over all slots is `target`.
+/// order of the lookup, such that the product of `H + offset + mix * shifted`
+/// over all slots is `target`.
 ///
 /// H is zero except at two slots. A nonzero slot j appears in two factors,
 /// `H[j] + offset` at j and `offset + mix * H[j]` at the next slot, so fixing

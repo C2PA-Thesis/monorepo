@@ -18,7 +18,7 @@ ark-serialize = "0.4"
 ark-std = "0.4"
 fingerprint = { path = "../fingerprint" }
 hex.workspace = true
-# Only for the lattice solver of the security analysis.
+# Only for the attack code of the security analysis.
 num-bigint = { version = "0.4", optional = true }
 rand = "0.8"
 serde.workspace = true
@@ -36,7 +36,6 @@ attack-hooks = ["dep:num-bigint"]
 crop-proof = { path = ".", features = ["attack-hooks"] }
 ark-bls12-381 = "0.4"
 ark-ff = "0.4"
-ark-serialize = "0.4"
 num-bigint = "0.4"
 rand = "0.8"
 tempfile = "3"

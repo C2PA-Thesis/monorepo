@@ -389,6 +389,11 @@ lists them.
   `zkloc_cell` on the UTDT coordinate with salt 1 give the hints, envelope
   and resolution 7 cell pinned in `location-proof/main_test.go`. Hints of
   another coordinate are refused.
+- `zkloc_prove` runs in the tests when they get params
+  (`TEST_RUNNER_ZKLOC_PARAMS=<dir from location-proof setup>`, and
+  `TEST_RUNNER_ZKLOC_PROOF_OUT=<file>` to keep the proof); CI skips it. On an
+  iPhone 17 Pro the location proof took a median of 1.33 s with a peak of
+  89.2 MB (bench run `20261106T161115Z-01046cbe`).
 
 CI (`.github/workflows/ios.yml`) builds for the Simulator and for a device
 without signing, then runs the tests on the first iPhone Simulator of the
@@ -399,18 +404,7 @@ runner.
 - Registering on its own at first launch on a device, without a tap: the
   flow with the button ran on an iPhone against prod on 2026-11-12,
   including Apple's risk metric and a capture end to end.
-- App Attest on a device: `generateKey` and `attestKey` with the paid team,
-  the development aaguid, and the laptop verifying the result. The device
-  build compiles that code; the Simulator never runs it.
-
 - Anything on a device beyond the run above: the device setup steps with
   another team. The device build compiles (CI builds it unsigned).
-- `zkloc_prove` on a device: its time and memory there. In the Simulator it
-  runs in the tests when they get params
-  (`TEST_RUNNER_ZKLOC_PARAMS=<dir from location-proof setup>`, and
-  `TEST_RUNNER_ZKLOC_PROOF_OUT=<file>` to keep the proof), and in the end to
-  end run above; CI skips it. On the laptop, `location-proof prove` peaked at
-  a 75 MB memory footprint and took 0.33 s (`/usr/bin/time -l`, 2026-10-30).
-- The end to end flow on a device. In the Simulator it ran on 2026-10-30.
 - A turned capture end to end against the laptop: the unit tests check the
   upload JSON, not that the laptop accepts and proves it.

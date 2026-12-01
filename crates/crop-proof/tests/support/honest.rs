@@ -1,7 +1,6 @@
 #![allow(dead_code)]
-//! Builds one honest proof (setup, original, left-half crop, fingerprint,
-//! proof) the way `tests/round_trip.rs` does, so the attack tests start from a
-//! genuine, accepted proof.
+//! Builds one honest proof of the left half of a 1024x512 original, so the
+//! attack tests start from an accepted proof.
 
 use std::array;
 

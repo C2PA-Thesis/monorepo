@@ -200,7 +200,7 @@ struct ShutterArt: View {
     }
 }
 
-/// A laptop and an iPhone, with dots running between them while they connect.
+/// An iPhone and a server, with dots running between them while they connect.
 struct ConnectArt: View {
     var active = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

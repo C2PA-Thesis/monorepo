@@ -318,7 +318,7 @@ class LocalSteps {
     if (!this.current) return;
     this.current.className = state;
     this.current.querySelector(".mark")!.replaceChildren(svg(mark));
-    // Steps under a tenth of a second show no time, as on the timeline.
+    // A step that would read "0.0 s" shows no time.
     const took = (performance.now() - this.started) / 1000;
     this.current.querySelector(".seconds")!.textContent = took >= 0.05 ? seconds(took) : "";
     this.current.querySelector(".progress")?.remove();
@@ -412,7 +412,7 @@ function showResult(status: api.Status) {
   const resultMap = new CellMap();
   const claim = status.claim;
   const facts = verdict.facts(claim);
-  // The same order as the presenter's verdict card: verdict, image, map, facts, caveat, then the actions.
+
   card.replaceChildren(
     verdict.accepted(),
     h(

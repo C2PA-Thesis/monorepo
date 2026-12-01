@@ -51,7 +51,8 @@ pub const STAGES: [Stage; 6] = [
 
 /// Captures `photo` at `coordinate` with the laptop's device key, publishes
 /// its left half turned by `turn` with both proofs as `out/signed.png`, and
-/// verifies it. The capture files in `out` are private to the photographer.
+/// verifies it. `original.png` and `secrets.json` in `out` are private to the
+/// photographer.
 pub fn run(
     workspace: &Workspace,
     photo: &Path,

@@ -105,8 +105,8 @@ pub(crate) fn times_x(slot: u64, size: u64, reduction: u64) -> u64 {
     next & (size - 1)
 }
 
-/// The lookup table T (slot g^i holds i for i in 1..=255) and its shift
-/// (slot g^(i+1) holds i), over NUM_VARS variables.
+/// The lookup table T (slot g^(i-1) holds i for i in 1..=255) and its shift
+/// (slot g^i holds i), over NUM_VARS variables.
 pub(crate) fn range_tables() -> (Vec<F>, Vec<F>) {
     let size = 1u64 << NUM_VARS;
     let reduction = IRREDUCIBLE[NUM_VARS] - size;

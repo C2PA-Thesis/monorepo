@@ -94,7 +94,7 @@ flowchart LR
 | `crates/provenance` | Capture, publish, the HTTP and TLS API, device pairing, reader checks, attacks, and the `provenance` CLI |
 | `ios` | ProvenanceCapture, the native capture app. See [ios/README.md](ios/README.md) |
 | `web` | The capture page a phone's browser opens, and the presenter page the laptop shows |
-| `c2pa` | The C2P-19 custom assertion round trip with `c2patool` |
+| `c2pa` | The first custom assertion round trip with `c2patool` |
 | `scripts` | `setup.sh` once, then `demo.sh phone` or `demo.sh`. `bench.sh` runs the benchmark suite |
 | `deploy` | The dev and prod servers on EC2: `dev` deploys to dev and `main` to prod. See [deploy/README.md](deploy/README.md) |
 
@@ -102,7 +102,7 @@ flowchart LR
 
 | Repository | Revision | License | How it is used |
 | --- | --- | --- | --- |
-| [glgreiner/HyperVerITAS](https://github.com/glgreiner/HyperVerITAS), via the [C2PA-Thesis fork](https://github.com/C2PA-Thesis/HyperVerITAS) | `798554f` | MIT | Source of `crates/fingerprint` and `crates/crop-proof`, copied and restructured |
+| [glgreiner/HyperVerITAS](https://github.com/glgreiner/HyperVerITAS), via the [C2PA-Thesis fork](https://github.com/C2PA-Thesis/HyperVerITAS) | `798554f` | MIT | Source of `crates/fingerprint` and `crates/crop-proof`, copied and restructured. `798554f` is glgreiner `915c48a` plus a file-based crop proof CLI |
 | [EspressoSystems/hyperplonk](https://github.com/EspressoSystems/hyperplonk), via [glgreiner/hyperplonk](https://github.com/glgreiner/hyperplonk) | `bed02ac` | MIT | Cargo dependency: sumcheck, product check, PST |
 | [tumberger/zk-Location](https://github.com/tumberger/zk-Location), via the [C2PA-Thesis fork](https://github.com/C2PA-Thesis/zk-Location) | `793d561` on branch `c2p-77-sealed-hints` | none | Go module dependency: the FP32 circuit, envelope and native H3 mapping. Without a license its code is not copied here |
 | [Consensys/gnark](https://github.com/Consensys/gnark), via [winderica/gnark](https://github.com/winderica/gnark) | `e30c94c` | Apache-2.0 | Groth16 and MiMC, replaced the same way the zk-Location fork does |
@@ -137,8 +137,9 @@ scripts/demo.sh phone
 The laptop serves the API and the pages on `127.0.0.1:8791`, the same API with
 TLS on port 8792 of every LAN address for the app, and an ngrok tunnel to port
 8791 for the browser. It opens the presenter page at
-`http://127.0.0.1:8791/screen`, which shows two QR codes and every capture as
-it arrives. macOS may ask whether `provenance` can accept incoming
+`http://127.0.0.1:8791/screen`, which shows one QR code for the app, one for
+the capture page behind "Use a browser instead", and every capture as it
+arrives. macOS may ask whether `provenance` can accept incoming
 connections; the app needs that.
 
 With the app (recommended):
@@ -162,7 +163,8 @@ With the app (recommended):
 4. The laptop verifies the location proof, proves the crop, signs the C2PA
    manifest and verifies the result. Both screens follow each step.
 
-With the browser: scan the small QR code with the phone's camera. The capture
+With the browser: choose "Use a browser instead" on the presenter page and scan
+that QR code with the phone's camera. The capture
 page opens over HTTPS through the tunnel and pairs the phone with the code in
 the QR code. The free ngrok plan shows a notice first; tap Visit Site. The
 page uploads the coordinate and the salt with the capture, and the laptop
@@ -176,8 +178,8 @@ the server and the tunnel. `scripts/serve.sh` is the same command;
 On 2026-10-30 the app path ran end to end in the iOS Simulator against
 `scripts/demo.sh phone`: pairing, parameter download, cell and location proof
 on the phone, upload, publish and reader checks. The stored capture directory
-held `location_proof.json` and no `secrets.json`. The app has not run on an
-iPhone yet.
+held `location_proof.json` and no `secrets.json`. On 2026-11-12 it ran end to
+end on an iPhone 17 Pro against prod (see [ios/README.md](ios/README.md)).
 
 ### Laptop-only demo
 
@@ -186,7 +188,7 @@ scripts/demo.sh
 ```
 
 A simulated capture with the laptop's device key, published and verified, then
-every attack from [Attacks](#attacks), each rejected by the expected check.
+every attack from [Attacks](#attacks), all but one rejected by a given check.
 `scripts/demo.sh --out DIR` writes the run somewhere else.
 
 ### The CLI
@@ -322,7 +324,7 @@ served to anything but a Local request.
 | `GET /api/v2/pairing` | Local | The app's QR payload as JSON, with an `X-Expires-In` header in seconds. The Simulator reads it here instead of scanning |
 | `GET /api/v2/session` | Local | The same payload as `{"qr", "expires_in"}`, for clients that predate `/api/v2/pairing` |
 | `POST /api/v2/pair` | Direct | Adds the app's key when `token` is the current one and `signature` (base64 DER ECDSA P-256 SHA-256 over the token's UTF-8 bytes) verifies under `public_key` (PEM SPKI). Records `kind` (`secure-enclave` or `software`, as the app declares it) and `name`. An optional `attestation: {key_id, object}` (base64, from `DCAppAttestService`) over SHA-256 of `io.github.c2pa-thesis.pair.v2\n<token>\n<device id>` is verified when `--app-id` is set, and a failed one refuses the pairing and keeps the token. Answers `{device, kind, note}` |
-| `GET /api/v2/server` | | `{v, urls, params, registration}`: the QR payload without the token, for an app that registers instead of scanning |
+| `GET /api/v2/server` | | `{v, urls, params, registration}`: the QR payload without the token and the pin, plus whether registration is open, for an app that registers instead of scanning |
 | `POST /api/v2/challenge` | | With `--open-registration`, 32 random bytes in base64, single use, for 5 minutes, at most 1000 pending (429 above). 404 without it |
 | `POST /api/v2/register` | | With `--open-registration`, adds the app's key when `challenge` is pending, `signature` verifies over the challenge's UTF-8 bytes, and `attestation` verifies over SHA-256 of `io.github.c2pa-thesis.register.v1\n<challenge>\n<device id>`. The challenge is spent on the first attempt. Refuses validation categories other than 2, 3 and 4, an App Attest key that registered another receipt key, and, with a DeviceCheck key, a risk metric above the ceiling. Answers `{device, kind, note}`. While registration is open, each device may upload 10 captures an hour and uploads are refused (429) while 4 wait for a proof |
 | `GET /api/params/location/{proving.key,circuit.r1cs}` | | The public Groth16 parameters the app proves with, with range requests |
@@ -371,7 +373,7 @@ key id, with an optional `<id>.json` next to it holding the kind, name and
 pairing time. The first pairing writes it; capture page pairing does not
 replace it, because that pairing shows no possession of the key. Readers only
 use the PEMs. Setup adds the laptop's simulated
-device; pairing adds a phone.
+device; pairing or registration adds a phone.
 
 ## Reader checks
 
@@ -446,7 +448,7 @@ attacks on the proofs themselves are tests, described in
 file (`crates/provenance/tests/forged_crops.rs`): a third party replaces the
 published crop and re-signs the manifest with the sample key. With the honest
 crop proof (A2) the reader rejects it at the crop proof, since the proof's
-challenges now depend on the published pixels. With a forged crop proof (A3)
+challenges depend on the published pixels. With a forged crop proof (A3)
 the reader also rejects it at the crop proof, since the range check commits the
 sorted vector H before drawing its challenges.
 
@@ -491,16 +493,16 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
   fork's circuit stated the consequence: "The trigonometric hint outputs are
   not constrained back to Lat/Lng; callers must not treat this PoC circuit as
   malicious-prover sound until that upstream limitation is fixed"
-  (`loc2index32/circuit.go` at `cc8f1c7`). The attack now runs as a test in
+  (`loc2index32/circuit.go` at `cc8f1c7`). The attack runs as a test in
   the fork (`loc2index32/circuit_test.go` at `793d561`):
   `TestLegacyCircuitAcceptsForgedHints` gives a copy of the old circuit an
   honest envelope for UTDT and the hints of Tokyo, and the constraints are
-  satisfied for Tokyo's cell. The fork now takes the eight hints as secret
+  satisfied for Tokyo's cell. The fork takes the eight hints as secret
   inputs and hashes them into the envelope with the coordinate and the salt,
   and the device signs that envelope in the receipt, so the cell is tied to
   the sealed hints, and changing them changes the envelope the device signed.
   `TestSealedCircuitRefusesForgedHints` shows that the same forgery, and the
-  honest hints with Tokyo's cell, no longer satisfy the constraints against
+  honest hints with Tokyo's cell, do not satisfy the constraints against
   the honest envelope. The hints are trusted to belong to the sealed
   coordinate only because the signing device computed them: the app on the
   phone, or the capture page in the browser. The circuit "still does not
@@ -611,8 +613,8 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
 `crates/bench/results`. [crates/bench/README.md](crates/bench/README.md) says
 what it measures and how.
 
-Medians of run `20261106T161115Z-01046cbe`, on 2026-11-06, at commit `01046cb`
-(PR #21), on an Apple M5 Max with 128 GB, macOS 26.6.2, at the reference case:
+Medians of run `20261106T161115Z-01046cbe`, on 2026-11-06, at commit `01046cb`,
+on an Apple M5 Max with 128 GB, macOS 26.6.2, at the reference case:
 a 1024x512 original and a 512x512 crop. Each sample ran in its own process with
 a warm file cache.
 

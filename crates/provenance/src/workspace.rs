@@ -18,9 +18,8 @@ use crate::{
     verify::Verifier,
 };
 
-/// C2PA SDK sample certificate, key and photo at the c2patool release the
-/// C2P-19 round trip used. Public test material, so it is downloaded rather
-/// than committed.
+/// C2PA SDK sample certificate, key and photo, pinned to a c2patool release.
+/// Public test material, so it is downloaded rather than committed.
 const SAMPLES: &str =
     "https://raw.githubusercontent.com/contentauth/c2pa-rs/c2patool-v0.27.16/cli/sample";
 

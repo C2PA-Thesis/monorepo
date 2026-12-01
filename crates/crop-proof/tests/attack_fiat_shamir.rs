@@ -12,7 +12,7 @@ use crop_proof::{
 use support::honest;
 
 #[test]
-#[ignore = "proves over 2^19 pixels; run with --release --features attack-hooks -- --ignored"]
+#[ignore = "proves over 2^19 pixels; run with: cargo test --release -p crop-proof -- --ignored"]
 fn fiat_shamir_substituted_crop_is_rejected() {
     let h = honest::build(7);
     verify(
@@ -48,4 +48,5 @@ fn fiat_shamir_substituted_crop_is_rejected() {
     )
     .expect_err("the verifier accepted another image with the honest proof");
     println!("rejected: {error:#}");
+    assert!(format!("{error:#}").contains("sumcheck"), "{error:#}");
 }

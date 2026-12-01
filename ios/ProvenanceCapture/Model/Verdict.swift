@@ -72,10 +72,6 @@ enum Verdict {
         value >= 0.05 ? seconds(value) : nil
     }
 
-    static func time(_ rfc3339: String) -> String {
-        guard let date = ISO8601DateFormatter().date(from: rfc3339) else { return rfc3339 }
-        return date.formatted(date: .abbreviated, time: .standard)
-    }
 
     /// The time of day today, the date and time otherwise.
     static func when(_ rfc3339: String) -> String {
