@@ -1,7 +1,8 @@
 // The publish stages and the reader checks as a live list: a mark, a title
 // and a time per step. A group that fully passed folds into one row; what
 // each step establishes and what it found sit behind the row. A refusal's
-// sentence is the verdict's; the server's words sit behind the failed row. Built from the events `provenance serve` reports.
+// sentence is the verdict's; the server's words sit behind the failed row.
+// Built from the events `provenance serve` reports.
 
 import type { Event as Progress } from "./api";
 import { h, icon, svg } from "./dom";
@@ -45,7 +46,7 @@ type State =
   | { kind: "failed"; seconds?: number; detail: string }
   | { kind: "skipped" };
 
-export type Section = "publish" | "verify";
+type Section = "publish" | "verify";
 
 export class Timeline {
   readonly element: HTMLElement;
@@ -163,7 +164,7 @@ export class Timeline {
             ? h("span", { class: "spinner" })
             : h("span", { class: "dot" });
     let time: HTMLElement | false = false;
-    // Steps under a tenth of a second show no time: a column of "0.0 s" is noise.
+    // A step that would read "0.0 s" shows no time.
     if ((state.kind === "done" || state.kind === "failed") && state.seconds !== undefined && state.seconds >= 0.05) {
       time = h("span", { class: "seconds" }, seconds(state.seconds));
     } else if (state.kind === "running") {
@@ -214,7 +215,7 @@ const seconds = (value: number) => `${value.toFixed(1)} s`;
 
 /// What a step found, as a value: "kept 512x512 at (0, 0)" reads
 /// "512×512 at (0, 0)" and "proof accepted" reads "Accepted".
-export function outcome(text: string): string {
+function outcome(text: string): string {
   const value = text
     .trim()
     .replace(/^(?:kept|proof) (?=\S)/i, "")

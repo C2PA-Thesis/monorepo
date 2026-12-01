@@ -1,4 +1,4 @@
-name: c2pa pipeline
+name: c2pa-pipeline
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
 jobs:
   sign-and-verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

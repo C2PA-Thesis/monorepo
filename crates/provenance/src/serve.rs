@@ -1,21 +1,18 @@
-//! The HTTP API the capture page, the app and the presenter page talk to:
-//! pair a device key, look up the cell for a coordinate, hand in a capture
-//! the phone signed, follow it while the laptop publishes it, and verify any
-//! file.
+//! The HTTP API the app talks to: pair or register a device key, hand in a
+//! capture the phone signed, follow it while the server publishes it, and
+//! verify any file.
 //!
 //! An upload is checked the way a reader would check it before it is stored:
 //! the fingerprint must match the pixels, the receipt must be signed by a
-//! trusted key, and the location must hold. From the capture page that means
-//! the envelope matches the secrets and the cell is the one the location
-//! circuit maps the coordinate to. The app proves the location itself
-//! (`/api/v2/captures`), so the laptop verifies that proof against the
-//! envelope and never sees the coordinate.
+//! trusted key, and the location proof must verify against the receipt's
+//! envelope and the cell. The app proves the location itself, so the server
+//! never sees the coordinate.
 //!
-//! The server listens twice. The plain listener on 127.0.0.1 runs behind a
-//! tunnel for the capture page, so every route is reachable from the internet
-//! unless it asks for [`Local`]. The TLS listener faces the local network for
-//! the app, which pins its key. Nothing private (the original, the secrets,
-//! the pairing secrets) is served to a request from either.
+//! The server listens twice. The plain listener on 127.0.0.1 is for this
+//! machine; a tunnel in front of it would make every route reachable from the
+//! internet unless it asks for [`Local`] or [`Direct`]. The TLS listener faces
+//! the network for the app, which pins its key. The original is never served,
+//! and the pairing token only to a [`Local`] request.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -36,28 +33,25 @@ use axum::{
         State,
     },
     http::{header, request::Parts, StatusCode},
-    response::{IntoResponse, Redirect, Response},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use crop_proof::{Fingerprint, Rect, RgbImage, Size, Turn};
 use p256::ecdsa::{signature::Verifier as _, Signature, VerifyingKey};
-use rand::{rngs::OsRng, Rng, RngCore};
+use rand::{rngs::OsRng, RngCore};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
-use tower_http::{
-    services::{ServeDir, ServeFile},
-    set_header::SetResponseHeaderLayer,
-};
+use tower_http::{services::ServeFile, set_header::SetResponseHeaderLayer};
 
 use crate::{
-    capture::{self, Capture, Coordinate, LocationSource, Secrets, Source, Summary, Witness},
+    capture::{self, Capture, LocationSource, Source, Summary, Witness},
     devices::{Attested, DeviceInfo, DeviceKind},
     image,
-    location::{check_resolution, LocationProof, Outline, Region, PROVER_FILES},
+    location::{check_resolution, LocationProof, Outline, PROVER_FILES},
     publish,
     receipt::{key_id, parse_public_key, Receipt, TrustedKeys},
     register::{
@@ -71,27 +65,17 @@ use crate::{
 /// A PNG of the original plus its JSON is well under this.
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 
-/// How many captures the presenter page lists, newest first.
-const LISTED: usize = 50;
-
 /// How long an app pairing token stays valid.
 pub const PAIRING_TTL: Duration = Duration::from_secs(5 * 60);
 
 /// Refused app pairings, counted across tokens, before the token is replaced.
-/// Also how many wrong capture page codes start a [`CODE_COOLDOWN`].
 pub const PAIRING_ATTEMPTS: u32 = 5;
-
-/// How long the capture page pairing refuses every code after
-/// [`PAIRING_ATTEMPTS`] wrong ones. The code never changes and is reachable
-/// through the tunnel, so this is what keeps it from being guessed: at five
-/// guesses a minute, half of the million codes take about 70 days.
-pub const CODE_COOLDOWN: Duration = Duration::from_secs(60);
 
 /// The default port of the TLS listener for the app.
 pub const TLS_PORT: u16 = 8792;
 
 /// Header of `/api/v2/pairing`: seconds until its token expires, so the body
-/// stays exactly the QR payload.
+/// stays exactly the pairing payload.
 pub const EXPIRES_IN: &str = "x-expires-in";
 
 type Listener = Box<dyn Fn(&Status) + Send + Sync>;
@@ -99,14 +83,8 @@ type Listener = Box<dyn Fn(&Status) + Send + Sync>;
 pub struct Server {
     workspace: Workspace,
     captures: PathBuf,
-    /// Shown on the laptop and typed on the phone, so only someone at the
-    /// laptop can add a trusted key through the tunnel.
-    pairing_code: String,
-    code_attempts: Mutex<Cooldown>,
-    /// The app's counterpart to the pairing code, shown only in the QR code.
+    /// The app's single-use pairing token.
     pairing: Mutex<Pairing>,
-    /// The tunnel's address, for the QR code on the presenter page.
-    public_url: Option<String>,
     /// How the app reaches the TLS listener, when it runs.
     lan: Option<Lan>,
     /// SHA-256 of each prover file, computed on first use.
@@ -135,26 +113,19 @@ struct AttestPolicy {
     root: Vec<u8>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct PairRequest {
-    pub code: String,
-    /// P-256 public key in PEM.
-    pub public_key: String,
-}
-
 #[derive(Serialize)]
 pub struct Paired {
     pub device: String,
-    /// The kind as the laptop now shows it. App pairing only.
+    /// The kind as the server now shows it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
-    /// Why an attestation that came with the pairing was not checked.
+    /// What this server did not check: the attestation at pairing, or the
+    /// risk metric at registration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
 
-/// The app pairs with a token from the QR code and shows that it holds the
+/// The app pairs with a token from `GET /api/v2/pairing` and shows that it holds the
 /// private key by signing the token.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -183,7 +154,7 @@ pub struct AppAttestation {
     pub object: String,
 }
 
-/// What the app attests when it pairs: the token from the QR code and the id
+/// What the app attests when it pairs: the pairing token and the id
 /// of the key that will sign its receipts. The token is single use, so the
 /// attestation cannot be replayed for another pairing or another key.
 pub fn pairing_client_data(token: &str, device: &str) -> Vec<u8> {
@@ -199,7 +170,7 @@ pub struct Lan {
     pub pin: String,
 }
 
-/// The addresses the app's QR code names: `extra` first, then one per
+/// The addresses the pairing payload names: `extra` first, then one per
 /// interface address. `extra` is for addresses no interface carries, like a
 /// cloud instance's public IP behind NAT. The app pins the key instead of
 /// checking the host name, so any host that reaches the listener works.
@@ -235,7 +206,7 @@ pub struct ParamDigests {
     pub circuit: String,
 }
 
-/// What the app's QR code holds, and what `GET /api/v2/pairing` returns.
+/// The pairing payload, what `GET /api/v2/pairing` returns.
 /// Field order is the wire order.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -245,40 +216,6 @@ pub struct AppQr {
     pub pin: String,
     pub token: String,
     pub params: ParamDigests,
-}
-
-/// `GET /api/v2/session`: the payload with its expiry in the body.
-#[derive(Debug, Serialize, Deserialize)]
-pub struct AppSession {
-    /// Encoded as JSON in the QR code, as is.
-    pub qr: AppQr,
-    /// Seconds until the token expires and is replaced.
-    pub expires_in: u64,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CellRequest {
-    pub latitude: f64,
-    pub longitude: f64,
-    pub resolution: u8,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Upload {
-    /// Base64 PNG of the original the device fingerprinted, up to 2^19 pixels.
-    pub original_png: String,
-    pub secrets: Secrets,
-    pub receipt: Receipt,
-    pub cell: String,
-    pub resolution: u8,
-    /// The rectangle the photographer chose to publish.
-    pub crop: Rect,
-    /// Quarter turns clockwise the photographer applied after the crop.
-    #[serde(default)]
-    pub turn: Turn,
-    pub accuracy_meters: Option<f64>,
 }
 
 /// A capture from the app, which proved the location on the phone. It
@@ -341,8 +278,8 @@ impl Phase {
     }
 }
 
-/// The public view of one capture. It carries nothing the published file
-/// does not, apart from the GPS accuracy the phone reported.
+/// The public view of one capture: nothing of the original, the coordinate or
+/// the salt.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Status {
     pub id: String,
@@ -381,11 +318,8 @@ impl Server {
         Self {
             workspace,
             captures,
-            pairing_code: format!("{:06}", OsRng.gen_range(0..1_000_000)),
-            code_attempts: Mutex::new(Cooldown::new(CODE_COOLDOWN)),
             pairing: Mutex::new(Pairing::new(PAIRING_TTL)),
             laptop,
-            public_url: None,
             lan: None,
             params: Mutex::new(None),
             publishes: false,
@@ -447,11 +381,6 @@ impl Server {
         self
     }
 
-    pub fn public_url(mut self, url: Option<String>) -> Self {
-        self.public_url = url.map(|url| url.trim_end_matches('/').to_string());
-        self
-    }
-
     /// Lets the app pair over the TLS listener described by `lan`.
     pub fn lan(mut self, lan: Lan) -> Self {
         self.lan = Some(lan);
@@ -470,25 +399,9 @@ impl Server {
         self
     }
 
-    pub fn pairing_code(&self) -> &str {
-        &self.pairing_code
-    }
-
-    /// The link the QR code holds: the capture page, with the pairing code
-    /// in the fragment so the phone pairs without typing it. The fragment
-    /// never reaches a server, ngrok included.
-    pub fn pair_url(&self) -> Option<String> {
-        let url = self.public_url.as_ref()?;
-        Some(format!("{url}/#pair={}", self.pairing_code))
-    }
-
-    /// The API, with `web` served for every other path when given.
-    pub fn router(self: Arc<Self>, web: Option<PathBuf>) -> Router {
-        let api = Router::new()
-            .route("/api/session", get(session))
-            .route("/api/pair", post(pair))
+    pub fn router(self: Arc<Self>) -> Router {
+        Router::new()
             .route("/api/v2/pairing", get(app_pairing))
-            .route("/api/v2/session", get(app_session))
             .route("/api/v2/pair", post(app_pair))
             .route("/api/v2/server", get(server_info))
             .route("/api/v2/challenge", post(challenge))
@@ -496,83 +409,39 @@ impl Server {
             .route("/api/v2/captures", post(proof_upload))
             .route("/api/params/location/{file}", get(params))
             .route("/api/devices/{id}", get(device))
-            .route("/api/cell", post(cell))
             .route("/api/cells/{cell}", get(outline))
-            .route("/api/captures", post(upload).get(list))
             .route("/api/captures/{id}", get(status))
-            .route("/api/captures/{id}/publish", post(republish))
             .route("/api/captures/{id}/signed.png", get(signed))
-            .route("/api/captures/{id}/original.png", get(original))
             .route("/api/verify", post(verify))
             .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
-            .with_state(self);
-        let router = match web {
-            Some(dir) => api
-                .route("/screen", get(|| async { Redirect::to("/screen.html") }))
-                .fallback_service(ServeDir::new(dir)),
-            None => api,
-        };
-        // A phone that cached an older page would sign with older code.
-        router.layer(SetResponseHeaderLayer::if_not_present(
-            header::CACHE_CONTROL,
-            header::HeaderValue::from_static("no-cache"),
-        ))
+            .with_state(self)
+            // The app polls a capture's status; a cached answer would go stale.
+            .layer(SetResponseHeaderLayer::if_not_present(
+                header::CACHE_CONTROL,
+                header::HeaderValue::from_static("no-cache"),
+            ))
     }
 
-    fn pair(&self, request: PairRequest) -> Result<Paired, ApiError> {
-        let right = equal_in_constant_time(request.code.as_bytes(), self.pairing_code.as_bytes());
-        if !self
-            .code_attempts
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .admit(right)
-        {
-            return Err(ApiError {
-                status: StatusCode::TOO_MANY_REQUESTS,
-                error: anyhow!(
-                    "too many wrong pairing codes; wait a minute and type the code again"
-                ),
-            });
-        }
-        if !right {
-            return Err(anyhow!("wrong pairing code").into());
-        }
-        let key = parse_public_key(&request.public_key)?;
-        let device = self.workspace.devices().add_new(
-            &key,
-            &DeviceInfo {
-                kind: DeviceKind::Browser,
-                name: "capture page".to_string(),
-                paired_at: capture::now()?,
-                attestation: None,
-            },
-        )?;
-        Ok(Paired {
-            device,
-            kind: None,
-            note: None,
-        })
-    }
-
-    /// What the presenter page puts in the app's QR code. An expired token
-    /// is replaced here, so the page always shows one that works.
-    pub fn app_session(&self) -> Result<AppSession> {
+    /// The app's pairing payload and the seconds until its token expires.
+    /// An expired token is replaced here, so the payload always holds one
+    /// that works.
+    pub fn app_qr(&self) -> Result<(AppQr, u64)> {
         let lan = self
             .lan
             .as_ref()
             .context("the TLS listener for the app is not running")?;
         let params = self.param_digests()?;
         let (token, expires_in) = self.pairing().current();
-        Ok(AppSession {
-            qr: AppQr {
+        Ok((
+            AppQr {
                 v: 1,
                 urls: lan.urls.clone(),
                 pin: lan.pin.clone(),
                 token,
                 params,
             },
-            expires_in: expires_in.as_secs(),
-        })
+            expires_in.as_secs(),
+        ))
     }
 
     fn app_pair(&self, request: AppPairRequest) -> Result<Paired> {
@@ -790,9 +659,9 @@ impl Server {
         Ok(self.workspace.devices().is_trusted(device))
     }
 
-    /// What kind of key signed a capture: the sidecar's, or a guess for keys
-    /// trusted before sidecars existed, when only the laptop and the capture
-    /// page paired. The laptop's key is known either way, as `devices` knows it.
+    /// What kind of key signed a capture: the sidecar's, or for a key without
+    /// one, a guess from how the capture was made. The laptop's key is known
+    /// either way, as `devices` knows it.
     fn device_kind(&self, device: &str, source: Source) -> Option<DeviceKind> {
         if let Some(info) = self.workspace.devices().info(device) {
             return Some(info.kind);
@@ -806,19 +675,9 @@ impl Server {
         }
     }
 
-    fn cell(&self, request: CellRequest) -> Result<Region> {
-        let coordinate = Coordinate {
-            latitude: request.latitude,
-            longitude: request.longitude,
-        };
-        self.workspace
-            .location_tool()
-            .cell(coordinate, request.resolution)
-    }
-
     /// The original, once the receipt signature and its fingerprint check out.
     /// The signature goes first: fingerprinting is seconds of work that an
-    /// unauthenticated request through the tunnel should not get for free.
+    /// unauthenticated request should not get for free.
     fn signed_original(&self, original_png: &str, receipt: &Receipt) -> Result<RgbImage> {
         receipt.verify(&TrustedKeys::load(&self.workspace.trusted_keys_dir())?)?;
         if let Some(registration) = &self.registration {
@@ -833,40 +692,6 @@ impl Server {
             "the fingerprint does not match the pixels"
         );
         Ok(original)
-    }
-
-    /// Checks the upload as a reader would and stores it as a capture directory.
-    fn accept(self: &Arc<Self>, upload: Upload) -> Result<Accepted> {
-        let original = self.signed_original(&upload.original_png, &upload.receipt)?;
-        let tool = self.workspace.location_tool();
-        ensure!(
-            tool.commit(&upload.secrets)? == upload.receipt.envelope,
-            "the envelope does not match the secrets"
-        );
-        upload.crop.check(original.size())?;
-        let region = tool.cell(upload.secrets.coordinate(), upload.resolution)?;
-        ensure!(
-            region.cell == upload.cell,
-            "the coordinate is in cell {} at resolution {}, not {}",
-            region.cell,
-            upload.resolution,
-            upload.cell
-        );
-
-        self.store(Capture {
-            original,
-            witness: Witness::Secrets(upload.secrets),
-            receipt: upload.receipt,
-            summary: Summary {
-                source: Source::Phone,
-                cell: upload.cell,
-                resolution: upload.resolution,
-                crop: upload.crop,
-                turn: upload.turn,
-                accuracy_meters: upload.accuracy_meters,
-                location: None,
-            },
-        })
     }
 
     /// Checks an upload from the app, which carries a location proof instead
@@ -982,22 +807,6 @@ impl Server {
             claim: None,
             published,
         })
-    }
-
-    fn list(&self) -> Result<Vec<Status>> {
-        let mut ids: Vec<String> = match fs::read_dir(&self.captures) {
-            Ok(entries) => entries
-                .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-                .collect(),
-            Err(_) => Vec::new(),
-        };
-        // Ids start with the capture time.
-        ids.sort_unstable_by(|a, b| b.cmp(a));
-        Ok(ids
-            .iter()
-            .filter_map(|id| self.status(id).ok())
-            .take(LISTED)
-            .collect())
     }
 
     /// Queues `id` for publishing on a thread of its own.
@@ -1167,7 +976,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Local {
 
 /// A request that did not come through the tunnel: from the local network,
 /// or from this laptop (the Simulator). App pairing asks for it, so refused
-/// attempts from the internet cannot replace the token the QR code shows.
+/// attempts from the internet cannot replace the current token.
 pub struct Direct;
 
 impl<S: Send + Sync> FromRequestParts<S> for Direct {
@@ -1243,47 +1052,24 @@ impl<S: Send + Sync> FromRequest<S> for RawBody {
     }
 }
 
-async fn session(_: Local, State(server): State<Arc<Server>>) -> Json<Value> {
-    Json(json!({
-        "pairing_code": server.pairing_code,
-        "public_url": server.public_url,
-        "pair_url": server.pair_url(),
-        "publishes": server.publishes,
-        "captures": server.captures,
-    }))
-}
-
-async fn pair(
-    State(server): State<Arc<Server>>,
-    JsonBody(request): JsonBody<PairRequest>,
-) -> ApiResult<Paired> {
-    server.pair(request).map(Json)
-}
-
-/// The bare QR payload, for the presenter page and for the Simulator, which
-/// reaches this laptop's 127.0.0.1 and fetches it instead of scanning.
+/// The bare pairing payload, for the Simulator, which reaches this laptop's
+/// 127.0.0.1.
 async fn app_pairing(_: Local, State(server): State<Arc<Server>>) -> Result<Response, ApiError> {
-    let session = blocking(move || server.app_session()).await?;
+    let (qr, expires_in) = blocking(move || server.app_qr()).await?;
     Ok((
         [
             (
                 header::HeaderName::from_static(EXPIRES_IN),
-                header::HeaderValue::from(session.expires_in),
+                header::HeaderValue::from(expires_in),
             ),
             (
                 header::CACHE_CONTROL,
                 header::HeaderValue::from_static("no-store"),
             ),
         ],
-        Json(session.qr),
+        Json(qr),
     )
         .into_response())
-}
-
-/// The payload and its expiry in one body, for clients that predate
-/// `/api/v2/pairing`.
-async fn app_session(_: Local, State(server): State<Arc<Server>>) -> ApiResult<AppSession> {
-    Ok(Json(blocking(move || server.app_session()).await?))
 }
 
 async fn app_pair(
@@ -1318,7 +1104,8 @@ async fn register(
 
 fn not_registering() -> ApiError {
     ApiError::not_found(
-        "this server does not register devices; pair with the QR code instead".to_string(),
+        "this server does not register devices; pair with a token from /api/v2/pairing instead"
+            .to_string(),
     )
 }
 
@@ -1363,13 +1150,6 @@ async fn device(
     Ok(Json(json!({ "trusted": server.is_trusted(&id)? })))
 }
 
-async fn cell(
-    State(server): State<Arc<Server>>,
-    JsonBody(request): JsonBody<CellRequest>,
-) -> ApiResult<Region> {
-    Ok(Json(blocking(move || server.cell(request)).await?))
-}
-
 async fn outline(
     State(server): State<Arc<Server>>,
     UrlPath(cell): UrlPath<String>,
@@ -1379,17 +1159,6 @@ async fn outline(
     ))
 }
 
-async fn upload(
-    State(server): State<Arc<Server>>,
-    JsonBody(upload): JsonBody<Upload>,
-) -> ApiResult<Accepted> {
-    Ok(Json(blocking(move || server.accept(upload)).await?))
-}
-
-async fn list(_: Local, State(server): State<Arc<Server>>) -> ApiResult<Vec<Status>> {
-    Ok(Json(blocking(move || server.list()).await?))
-}
-
 async fn status(
     State(server): State<Arc<Server>>,
     UrlPath(id): UrlPath<String>,
@@ -1397,27 +1166,11 @@ async fn status(
     Ok(Json(server.status(&id)?))
 }
 
-async fn republish(
-    _: Local,
-    State(server): State<Arc<Server>>,
-    UrlPath(id): UrlPath<String>,
-) -> ApiResult<Status> {
-    Ok(Json(server.start(&id)?))
-}
-
 async fn signed(
     State(server): State<Arc<Server>>,
     UrlPath(id): UrlPath<String>,
 ) -> Result<Response, ApiError> {
     png(&server.dir(&id)?.join("signed.png"))
-}
-
-async fn original(
-    _: Local,
-    State(server): State<Arc<Server>>,
-    UrlPath(id): UrlPath<String>,
-) -> Result<Response, ApiError> {
-    png(&server.dir(&id)?.join("original.png"))
 }
 
 async fn verify(State(server): State<Arc<Server>>, RawBody(body): RawBody) -> ApiResult<Report> {
@@ -1503,9 +1256,9 @@ impl Pairing {
                 return Ok(());
             }
             (false, _, _) => {
-                "the pairing token is wrong or was used already; scan the QR code again".to_string()
+                "the pairing token is wrong or was used already; fetch a new one from /api/v2/pairing".to_string()
             }
-            (true, true, _) => "the pairing token expired; scan the QR code again".to_string(),
+            (true, true, _) => "the pairing token expired; fetch a new one from /api/v2/pairing".to_string(),
             (true, false, Err(reason)) => reason,
         };
         self.failures += 1;
@@ -1514,43 +1267,6 @@ impl Pairing {
             self.rotate();
         }
         bail!(reason)
-    }
-}
-
-/// Wrong capture page codes. After [`PAIRING_ATTEMPTS`] of them every code,
-/// the right one too, is refused for a while.
-struct Cooldown {
-    failures: u32,
-    until: Option<Instant>,
-    length: Duration,
-}
-
-impl Cooldown {
-    fn new(length: Duration) -> Self {
-        Self {
-            failures: 0,
-            until: None,
-            length,
-        }
-    }
-
-    /// Whether to look at an attempt, and counts it when `right` is false.
-    fn admit(&mut self, right: bool) -> bool {
-        if self.until.is_some_and(|until| Instant::now() < until) {
-            return false;
-        }
-        self.until = None;
-        match right {
-            true => self.failures = 0,
-            false => {
-                self.failures += 1;
-                if self.failures >= PAIRING_ATTEMPTS {
-                    self.failures = 0;
-                    self.until = Some(Instant::now() + self.length);
-                }
-            }
-        }
-        true
     }
 }
 
@@ -1591,7 +1307,7 @@ fn equal_in_constant_time(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0, |diff, (x, y)| diff | (x ^ y)) == 0
 }
 
-/// The name the app gave, as the presenter and `devices` show it.
+/// The name the app gave, as `devices` shows it.
 fn device_name(name: &str) -> String {
     let name: String = name
         .chars()
@@ -1691,24 +1407,6 @@ mod tests {
         assert_ne!(replaced, token);
         assert!(pairing.redeem(&token, Ok(())).is_err());
         pairing.redeem(&replaced, Ok(())).unwrap();
-    }
-
-    #[test]
-    fn wrong_codes_start_a_cooldown_that_refuses_the_right_one() {
-        let mut attempts = Cooldown::new(Duration::from_secs(60));
-        assert!(attempts.admit(false));
-        assert!(attempts.admit(true), "one wrong code locked pairing");
-        for _ in 0..PAIRING_ATTEMPTS {
-            assert!(attempts.admit(false));
-        }
-        assert!(!attempts.admit(true));
-        assert!(!attempts.admit(false));
-
-        let mut attempts = Cooldown::new(Duration::ZERO);
-        for _ in 0..PAIRING_ATTEMPTS {
-            assert!(attempts.admit(false));
-        }
-        assert!(attempts.admit(true), "the cooldown never ended");
     }
 
     mod attest {
@@ -2267,7 +1965,7 @@ mod tests {
             assert!(make()
                 .registration(Registration::new(None, MAX_RISK_METRIC))
                 .is_err());
-            let router = Arc::new(make()).router(None);
+            let router = Arc::new(make()).router();
             let response = tokio::runtime::Runtime::new().unwrap().block_on(
                 router.oneshot(
                     HttpRequest::post("/api/v2/challenge")

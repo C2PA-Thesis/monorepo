@@ -1,10 +1,11 @@
 # C2PA capture, sign and verify pipeline
 
-Local end-to-end C2PA pipeline for the TD8 / P27 thesis, with a placeholder
-custom assertion (`io.github.c2pa-thesis.zkloc`) that carries the shape the real
-ZK location + transformation assertion will eventually have.
+Historical: the first round trip with c2patool. The pipeline is in
+[crates/provenance](../crates/provenance).
 
-Closes [C2P-19](https://linear.app/c2pa-tesis/issue/C2P-19/run-a-c2pa-capture-sign-and-verify-pipeline-locally).
+Local end-to-end C2PA pipeline for the TD8 / P27 thesis, with a placeholder
+custom assertion (`io.github.c2pa-thesis.zkloc`) in the place of the ZK
+location and transformation assertion.
 
 ## Requirements
 
@@ -44,7 +45,7 @@ Outputs land in `out/`:
 
 ## What this demonstrates
 
-| C2P-19 criterion | Status |
+| Criterion | Status |
 | --- | --- |
 | A documented command runs sign and verify end to end | `./scripts/run.sh` |
 | A custom assertion with placeholder content survives the round trip and is readable | `io.github.c2pa-thesis.zkloc` recovered with all nested fields intact |
@@ -83,8 +84,9 @@ assertions it knows and ignores the rest. See
 
 `signingCredential.untrusted` is expected and not a defect. We sign with the
 SDK's public sample certificates, which are deliberately not on any C2PA trust
-list. Hardware-backed capture attestation is declared out of scope for this
-thesis, so a real trust chain is not something we pursue.
+list. This spike did not cover hardware attestation. The pipeline now keeps the
+device key in the Secure Enclave and attests it with App Attest (see
+[crates/app-attest](../crates/app-attest) and [ios](../ios)).
 
 ## Gotchas
 
@@ -107,12 +109,8 @@ Manifest store size = 63730 (50.80% of file size 125462)
 ```
 
 Most of that is the certificate chain and the generated thumbnail, not our
-assertion. It is still worth watching, because real proofs are far from free:
-a Groth16 proof is a couple of hundred bytes, but a Brakedown proof is orders
-of magnitude larger. If the composition path chosen at the
-[C2P-24 gate](https://linear.app/c2pa-tesis/issue/C2P-24) produces large proofs,
-whether they fit in a C2PA manifest at all becomes a real question, and one
-worth answering before M3 rather than during it.
+assertion. Real proofs are not free: a Groth16 proof is a couple of hundred
+bytes, but a Brakedown proof is orders of magnitude larger.
 
 ## Custom assertions are invisible to third-party verifiers
 
@@ -124,18 +122,14 @@ dropped from the summary view.
 
 This has a consequence for the newsroom proof of concept. The story ends with
 a reader verifying the image, and that reader cannot use
-contentcredentials.org to see the location claim, because it will not be
-shown. Proving regional provenance to a reader therefore requires a verifier we
+verify.contentauthenticity.org to see the location claim, because it will not
+be shown. Showing the location claim to a reader therefore needs a verifier we
 write ourselves.
-
-Worth scoping into [C2P-32](https://linear.app/c2pa-tesis/issue/C2P-32) and
-[C2P-33](https://linear.app/c2pa-tesis/issue/C2P-33) now rather than
-discovering it during M3.
 
 ## The placeholder assertion
 
 `manifests/placeholder-assertion.json` carries `io.github.c2pa-thesis.zkloc` with the shape
-of the eventual real assertion and dummy values throughout:
+of a location and transformation assertion and dummy values throughout:
 
 - `commitment`: algorithm, what it covers, and the value
 - `location_proof`: H3 scheme, resolution, cell, proof system and field
@@ -143,8 +137,7 @@ of the eventual real assertion and dummy values throughout:
 - `binding`: the claim that both proofs reference the same commitment
 
 Everything is marked `TBD` or `null`. Nothing here is cryptographically
-meaningful yet; the point is that the extension point works and that the schema
-has a shape to argue about now rather than in November.
+meaningful; the point is that the extension point works.
 
 ## Limitations
 

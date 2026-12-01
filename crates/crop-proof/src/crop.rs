@@ -303,9 +303,9 @@ pub(crate) fn crop_challenges(
     )
 }
 
-/// Empty for no turn, so a proof made before turns existed still verifies.
-/// Otherwise a tag and the quarters; the rest of the statement has a length
-/// fixed by the rectangle, so the two encodings cannot collide.
+/// Empty for no turn, otherwise a tag and the quarters. The rest of the
+/// statement has a length fixed by the rectangle, so the two encodings cannot
+/// collide.
 fn turn_bytes(turn: Turn) -> Vec<u8> {
     match turn.quarters() {
         0 => Vec::new(),
@@ -710,7 +710,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_turn_leaves_the_statement_as_before_turns() {
+    fn statements_differ_for_every_turn() {
         assert!(turn_bytes(Turn::NONE).is_empty());
         let size = Size {
             width: 2,

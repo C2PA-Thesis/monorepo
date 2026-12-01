@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// 19 variables, so a smaller original is padded with zeros to this length.
 pub const MAX_PIXELS: usize = 1 << 19;
 
-/// The size of the test image, and of every original before full-frame captures.
+/// The size of the test image: `MAX_PIXELS` at 2:1.
 pub const TEST_SIZE: Size = Size {
     width: 1024,
     height: 512,
@@ -40,8 +40,8 @@ impl Size {
 
     /// The size an original of a `width` x `height` photo gets: the photo
     /// itself if it fits in `MAX_PIXELS`, otherwise the largest size with
-    /// the same aspect ratio that does. The app and the capture page compute
-    /// the same thing with the same float operations.
+    /// the same aspect ratio that does. The app computes the same thing with
+    /// the same float operations.
     pub fn fit(width: usize, height: usize) -> Size {
         let photo = Size { width, height };
         if photo.check().is_ok() {
@@ -101,8 +101,8 @@ impl RgbImage {
 }
 
 /// Channel `channel` of the deterministic test image, `pixels` values long.
-/// The page, the C ABI test and the app use the same formula, so every
-/// implementation of the fingerprint can be checked against a pinned digest.
+/// The C check and the app get it from here, so every build of the
+/// fingerprint is checked against a pinned digest.
 pub fn test_channel(channel: usize, pixels: usize) -> Vec<u8> {
     (0..pixels)
         .map(|i| ((i * 7 + channel * 13 + (i >> 9)) & 0xff) as u8)

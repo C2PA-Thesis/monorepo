@@ -13,8 +13,9 @@ OUT="out/signed.jpg"
 LABEL="io.github.c2pa-thesis.zkloc"
 
 # These take PEM contents, not paths. A path fails with "Invalid certification data".
-export C2PA_PRIVATE_KEY="$(cat certs/es256_private.key)"
-export C2PA_SIGN_CERT="$(cat certs/es256_certs.pem)"
+C2PA_PRIVATE_KEY="$(cat certs/es256_private.key)"
+C2PA_SIGN_CERT="$(cat certs/es256_certs.pem)"
+export C2PA_PRIVATE_KEY C2PA_SIGN_CERT
 
 mkdir -p out
 rm -f "$OUT" out/read-back.json
@@ -57,6 +58,3 @@ echo
 echo "==> outputs in out/"
 echo "    $OUT              signed image"
 echo "    out/read-back.json  manifest read back from the image"
-echo
-echo "==> manual step: upload $OUT to https://contentcredentials.org/verify"
-echo "    and record the result in the README."

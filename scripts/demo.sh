@@ -3,7 +3,7 @@
 #
 #   scripts/demo.sh phone    capture on a phone; this laptop proves, signs and verifies
 #   scripts/demo.sh [ARGS]   laptop only: a simulated capture published and verified,
-#                            then every attack, each rejected by the expected check.
+#                            then every attack, all but one rejected by a given check.
 #                            ARGS go to `provenance demo`, e.g. --out DIR.
 set -euo pipefail
 # shellcheck source=lib.sh

@@ -1,4 +1,4 @@
-//! Capture a photo, publish its left half with a crop proof and a location
+//! Capture a photo, publish a crop of it with a crop proof and a location
 //! proof in its C2PA manifest, and verify it as a reader.
 //!
 //! The two proofs never see each other. What binds them to one capture is the

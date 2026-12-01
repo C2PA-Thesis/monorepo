@@ -1,6 +1,6 @@
-//! The operations a sample runs, each in a process of its own. Every one
-//! checks its result, so a broken pipeline fails the sample instead of timing
-//! the wrong work.
+//! The operations a sample runs, each in a process of its own. Each fails the
+//! sample when its operation fails, and some also compare the result with the
+//! fixture.
 
 use std::{
     collections::BTreeMap,

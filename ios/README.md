@@ -1,9 +1,8 @@
 # ProvenanceCapture
 
-The native iOS capture app. It makes the same captures as the capture page in
-`web/`, with a different order and three differences.
+The native iOS capture app, the only capture client.
 
-The order is camera first, one step per screen. A first run shows two
+The flow is camera first, one step per screen. A first run shows two
 pages on what the app does, then asks for location, the camera (on a device)
 and the laptop. After that the app opens on the camera. The shutter seals the
 photo on the phone right away: it reads the fix, renders the original from the
@@ -31,7 +30,7 @@ original file, or deleted. "Check a photo" sends a picked photo to the
 laptop's `POST /api/verify` and shows the reader's verdict; the device check
 only passes for devices that laptop has paired.
 
-The differences:
+Three things hold for every capture it makes:
 
 - The device key lives in the Secure Enclave and every signature asks for
   Face ID, Touch ID or the passcode. The app declares this when it pairs,
@@ -76,7 +75,7 @@ the project.
 | | Simulator | Device |
 |---|---|---|
 | Device key | software P-256 key in the Keychain (`kind: software`) | Secure Enclave, `.privateKeyUsage` and `.userPresence` (`kind: secure-enclave`) |
-| App Attest | none: the app does not call it, and the laptop shows `software` | an attestation at each pairing, verified by a laptop with `--app-id`; needs a paid team (see [App Attest](#app-attest)) |
+| App Attest | none: the app does not call it, and the laptop shows `software` | an attestation at each registration, verified by the server; needs a paid team (see [App Attest](#app-attest)) |
 | Connecting | pairs on its own with the payload from `http://127.0.0.1:8791/api/v2/pairing` | registers on its own with the first server in `servers.json`, with App Attest |
 | Photo | bundled `sample.jpg`, or the photo library | the app's own camera session, no photo library |
 | Location | Xcode's simulated location or a GPX file, sent with `simulated: true` | GPS; a fix that iOS marks as simulated by software is refused |
@@ -197,28 +196,30 @@ minutes.
 
 ## App Attest
 
-On a device, before it sends `POST /api/v2/pair`, the app creates an App
-Attest key (`DCAppAttestService.generateKey`) and asks Apple to attest it
-with `clientDataHash = SHA256("io.github.c2pa-thesis.pair.v2\n" + token +
-"\n" + device id)`, the single-use token from the QR code and the id of the
-receipt key (`Crypto/AppAttest.swift`). The attestation goes in the pairing
-request as `attestation: {key_id, object}`. A new App Attest key is made at
-each pairing: the app makes no assertions afterwards, so it keeps no key id.
+On a device the app registers with a server built into it (see
+[Registering with a server](#registering-with-a-server)). Before it sends
+`POST /api/v2/register`, it creates an App Attest key
+(`DCAppAttestService.generateKey`) and asks Apple to attest it with
+`clientDataHash = SHA256("io.github.c2pa-thesis.register.v1\n" + challenge +
+"\n" + device id)`, the single-use challenge from `POST /api/v2/challenge`
+and the id of the receipt key (`Crypto/AppAttest.swift`). The attestation
+goes in the register request as `attestation: {key_id, object}`. A new App
+Attest key is made at each registration: the app makes no assertions
+afterwards, so it keeps no key id.
 Apple recommends to "limit new key generation" ([Establishing your app's
 integrity](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity),
 Start over on reinstallation) to help detect fraud, which this project does
 not assess.
 
-The attested key is App Attest's own, not the receipt key. What the laptop
+The attested key is App Attest's own, not the receipt key. What the server
 verifies, and what it does not, is in
 [crates/app-attest](../crates/app-attest/README.md). In short: that an
-instance of this App ID, on Apple hardware, asked to pair this receipt key
-with this token. That the receipt key is in the Secure Enclave follows from
-the app's code. Any build signed by the team attests the same.
+instance of this App ID, on Apple hardware, asked to register this receipt
+key with this challenge. That the receipt key is in the Secure Enclave
+follows from the app's code. Any build signed by the team attests the same.
 
-When the device cannot attest, the app pairs without it, and the laptop shows
-the key as declared. A
-laptop started with `--require-attestation` refuses that pairing. Reasons:
+When the device cannot attest, the app does not register and shows why.
+Reasons:
 
 - The Simulator never calls App Attest. Apple's page for `isSupported` does
   not say what it returns there; it says that on a Mac "the value is false"
@@ -230,12 +231,12 @@ laptop started with `--require-attestation` refuses that pairing. Reasons:
 - No internet on the phone: `attestKey` "accesses a remote Apple server"
   ([Establishing your app's integrity](https://developer.apple.com/documentation/devicecheck/establishing-your-app-s-integrity),
   Certify the key pairs as valid). On `serverUnavailable` the app retries
-  once after 2 seconds with the same key and hash, as Apple asks. The laptop
-  needs no internet.
+  once after 2 seconds with the same key and hash, as Apple asks.
 
-`Config/ProvenanceCapture.entitlements` sets the App Attest environment to
-`development`, so builds attest against Apple's sandbox servers. A TestFlight
-or App Store build needs `production` there
+Debug builds use `Config/ProvenanceCapture.entitlements`, which sets the App
+Attest environment to `development`, so they attest against Apple's sandbox
+servers. Release builds, and so archives for TestFlight or the App Store, use
+`Config/ProvenanceCapture-Release.entitlements`, which sets `production`
 ([App Attest Environment](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.devicecheck.appattest-environment)).
 The server handles both environments. An iPhone with the paid team's App ID
 generated, attested and registered a key against prod on 2026-11-12.
@@ -324,15 +325,12 @@ is hard to reach on purpose (`seal`, `sealFailed`, `sendFailed`, `rejected`,
 ## Wire format
 
 The app follows the v2 formats of the shared spec: pairing payload, `POST
-/api/v2/pair`, `POST /api/v2/captures` with `location_proof` and
+/api/v2/pair`, `POST /api/v2/register`, `POST /api/v2/captures` with `location_proof` and
 `location: {simulated, accessory}` and no secrets. The receipt's signed bytes
 are written by hand in `Receipt.signedBytes`, in the field order of
 `crates/provenance/src/receipt.rs`, never with `JSONEncoder`, whose key order
 is not specified.
 
-If `/api/v2/pairing` answers 404, the Simulator falls back to
-`/api/v2/session`, an older Local route that wraps the same payload as
-`{"qr", "expires_in"}`, and takes its `qr` field.
 
 The envelope commits to the coordinate, the salt and the eight trigonometric
 hints, which `zkloc_hints` computes on the phone with the same Go code as
@@ -354,7 +352,7 @@ lists them.
 
 - The receipt's signed bytes equal, byte for byte,
   `Fixtures/receipt-signed-bytes.json`, which is `JSON.stringify` of the same
-  values as `web/src/receipt.ts` builds them.
+  values.
 - The SPKI and pin of a fixed P-256 key equal what OpenSSL computes, both from
   a CryptoKit key and from a `SecKey`. The pin of a self-signed certificate
   made by OpenSSL reads from an unevaluated `SecTrust`, and still reads after
@@ -389,6 +387,11 @@ lists them.
   `zkloc_cell` on the UTDT coordinate with salt 1 give the hints, envelope
   and resolution 7 cell pinned in `location-proof/main_test.go`. Hints of
   another coordinate are refused.
+- `zkloc_prove` runs in the tests when they get params
+  (`TEST_RUNNER_ZKLOC_PARAMS=<dir from location-proof setup>`, and
+  `TEST_RUNNER_ZKLOC_PROOF_OUT=<file>` to keep the proof); CI skips it. On an
+  iPhone 17 Pro the location proof took a median of 1.33 s with a peak of
+  89.2 MB (bench run `20261106T161115Z-01046cbe`).
 
 CI (`.github/workflows/ios.yml`) builds for the Simulator and for a device
 without signing, then runs the tests on the first iPhone Simulator of the
@@ -399,18 +402,7 @@ runner.
 - Registering on its own at first launch on a device, without a tap: the
   flow with the button ran on an iPhone against prod on 2026-11-12,
   including Apple's risk metric and a capture end to end.
-- App Attest on a device: `generateKey` and `attestKey` with the paid team,
-  the development aaguid, and the laptop verifying the result. The device
-  build compiles that code; the Simulator never runs it.
-
 - Anything on a device beyond the run above: the device setup steps with
   another team. The device build compiles (CI builds it unsigned).
-- `zkloc_prove` on a device: its time and memory there. In the Simulator it
-  runs in the tests when they get params
-  (`TEST_RUNNER_ZKLOC_PARAMS=<dir from location-proof setup>`, and
-  `TEST_RUNNER_ZKLOC_PROOF_OUT=<file>` to keep the proof), and in the end to
-  end run above; CI skips it. On the laptop, `location-proof prove` peaked at
-  a 75 MB memory footprint and took 0.33 s (`/usr/bin/time -l`, 2026-10-30).
-- The end to end flow on a device. In the Simulator it ran on 2026-10-30.
 - A turned capture end to end against the laptop: the unit tests check the
   upload JSON, not that the laptop accepts and proves it.

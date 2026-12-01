@@ -1,6 +1,6 @@
 //! The paired devices. Each trusted key is a PEM in `trusted/`, named by key
 //! id, and may have a `<id>.json` next to it saying what kind of key it is.
-//! Readers only use the PEMs; the sidecar is for the presenter and `devices`.
+//! Readers only use the PEMs; the sidecar is for capture status and `devices`.
 
 use std::{fs, path::PathBuf};
 
@@ -18,14 +18,15 @@ pub enum DeviceKind {
     SecureEnclave,
     /// The app, with a key in the Keychain (the simulator has no Secure Enclave).
     Software,
-    /// The capture page, with a key in the browser.
+    /// A key from the browser capture page, now in `archive/web`. Kept so the
+    /// sidecars and captures it left still read.
     Browser,
     /// The laptop's own key, which signs the demo's simulated captures.
     Laptop,
 }
 
 impl DeviceKind {
-    /// The kind as `provenance devices` and the presenter page show it, with
+    /// The kind as `provenance devices` and capture status show it, with
     /// the hardware claim marked as the app's own.
     pub fn shown(self) -> &'static str {
         match self {
@@ -89,7 +90,7 @@ pub struct Attested {
 #[derive(Clone, Debug, Serialize)]
 pub struct Device {
     pub id: String,
-    /// Missing for keys trusted before sidecars existed.
+    /// Missing for a key trusted without a sidecar.
     #[serde(flatten)]
     pub info: Option<DeviceInfo>,
 }

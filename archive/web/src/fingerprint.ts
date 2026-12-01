@@ -4,7 +4,7 @@
 import type { HashReply, HashRequest } from "./fingerprint.worker";
 import type { Fingerprint } from "./receipt";
 
-export const ALGORITHM = "hyperveritas-ajtai-chacha8-v1";
+const ALGORITHM = "hyperveritas-ajtai-chacha8-v1";
 /// The most pixels an original may have (crates/fingerprint MAX_PIXELS).
 export const MAX_PIXELS = 1 << 19;
 const ROWS = 128;

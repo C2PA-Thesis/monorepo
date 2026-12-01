@@ -1,8 +1,8 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
-  What the dev and prod environments of provenance serve share: GitHub's OIDC
-  provider, so Actions deploys without stored keys, and the bucket releases go
-  through.
+  What the dev and prod environments of provenance serve share: the bucket
+  releases go through, and the ARN of GitHub's OIDC provider, so Actions
+  deploys without stored keys.
 
 # The OIDC provider is created once outside this stack: an account holds one
 # provider per URL, and the organization's policy may reserve creating it.

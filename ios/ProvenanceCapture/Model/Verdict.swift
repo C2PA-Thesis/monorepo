@@ -1,7 +1,6 @@
 import Foundation
 
-/// How sizes, identifiers and times read on screen, as web/src/dom.ts and
-/// web/src/verdict.ts write them.
+/// How sizes, identifiers and times read on screen.
 enum Verdict {
     /// The resolutions the server accepts (crates/provenance, 4..=9).
     static let resolutions = 4...9
@@ -72,10 +71,6 @@ enum Verdict {
         value >= 0.05 ? seconds(value) : nil
     }
 
-    static func time(_ rfc3339: String) -> String {
-        guard let date = ISO8601DateFormatter().date(from: rfc3339) else { return rfc3339 }
-        return date.formatted(date: .abbreviated, time: .standard)
-    }
 
     /// The time of day today, the date and time otherwise.
     static func when(_ rfc3339: String) -> String {

@@ -4,7 +4,7 @@ import XCTest
 @testable import ProvenanceCapture
 
 final class CropTests: XCTestCase {
-    /// The handle tests run on a 2:1 original, as before the size became an input.
+    /// A 2:1 original for the handle tests.
     private let size = OriginalSize(width: 1024, height: 512)
 
     private func assertInside(_ rect: CropRect, file: StaticString = #filePath, line: UInt = #line) {

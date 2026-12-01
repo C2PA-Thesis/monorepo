@@ -1,5 +1,4 @@
-//! Registration without pairing, for a server the phone cannot scan a QR
-//! code from. The app asks for a challenge, attests its App Attest key over
+//! Registration without pairing, for a server the phone has no token for. The app asks for a challenge, attests its App Attest key over
 //! the challenge and the receipt key's id, and the server trusts the receipt
 //! key when Apple's attestation verifies. With a DeviceCheck key the server
 //! also asks Apple for the risk metric and refuses a device with too many
@@ -44,8 +43,8 @@ pub const MAX_CHALLENGES: usize = 1000;
 pub const ACCEPTED_CATEGORIES: [u32; 3] = [2, 3, 4];
 
 /// The default ceiling on the risk metric, "the number of attested keys
-/// associated with a given device over the past 30 days". A first guess, to
-/// be tuned with real devices.
+/// associated with a given device over the past 30 days". Not calibrated
+/// against real devices.
 pub const MAX_RISK_METRIC: u32 = 10;
 
 /// "Verify that the receipt's creation time, given in field 12, is no more
@@ -90,8 +89,9 @@ pub struct RegisterRequest {
     pub attestation: AppAttestation,
 }
 
-/// `GET /api/v2/server`: what the QR code carries apart from the token. The
-/// app reaches it over the pinned connection, so it trusts the digests.
+/// `GET /api/v2/server`: the pairing payload without the token and the pin, plus
+/// whether registration is open. The app reaches it over the pinned
+/// connection, so it trusts the digests.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ServerInfo {
@@ -133,10 +133,6 @@ impl AppleMetric {
             .build()
             .into();
         Self { key, agent }
-    }
-
-    pub fn key_id(&self) -> &str {
-        self.key.key_id()
     }
 }
 
@@ -207,14 +203,6 @@ impl Registration {
         self
     }
 
-    pub fn checks_risk_metric(&self) -> bool {
-        self.metric.is_some()
-    }
-
-    pub fn max_risk_metric(&self) -> u32 {
-        self.max_risk_metric
-    }
-
     pub fn challenge(&self) -> Result<Challenge> {
         let (challenge, expires_in) = self.challenges().issue()?;
         Ok(Challenge {
@@ -262,7 +250,7 @@ impl Registration {
             ));
         }
         if now - receipt.created > RECEIPT_MAX_AGE || receipt.created - now > 60 {
-            return Err("Apple's receipt is more than five minutes old".to_string());
+            return Err("Apple's receipt was not created in the last five minutes".to_string());
         }
         if !receipt.attests(&attestation.public_key) {
             return Err("Apple's receipt is for another App Attest key".to_string());

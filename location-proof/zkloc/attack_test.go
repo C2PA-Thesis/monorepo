@@ -14,10 +14,10 @@ import (
 	"github.com/tumberger/zk-Location/loc2index32"
 )
 
-// Security analysis, attack A1. Before the hints were sealed, a prover holding
-// the secrets kept the honest envelope and fed the circuit the hints of another
-// coordinate. These tests run that forgery with the real proving key, skipping
-// the honest prover's own refusals.
+// Attack A1 of the security analysis: a prover holding the secrets keeps the
+// honest envelope and feeds the circuit the hints of another coordinate. These
+// tests run that forgery with the real proving key, skipping the honest
+// prover's own refusals.
 
 var (
 	honestSecrets = Secrets{
@@ -28,7 +28,7 @@ var (
 	tokyo = Coordinate{Latitude: 35.6812, Longitude: 139.7671}
 )
 
-func TestAttackForgedHintsNoLongerProveAgainstTheSealedEnvelope(t *testing.T) {
+func TestAttackForgedHintsDoNotProveAgainstTheSealedEnvelope(t *testing.T) {
 	params := t.TempDir()
 	if _, err := Setup(params); err != nil {
 		t.Fatal(err)

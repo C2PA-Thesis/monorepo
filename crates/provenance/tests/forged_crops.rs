@@ -3,7 +3,7 @@
 //! manifest with the public sample key (B2) and gives it to the reader's
 //! verifier. The A2 forgery is rejected by the crop proof check, since the
 //! proof is bound to the published pixels. The A3 forgery is rejected by the
-//! same check, since the range check now commits H before its challenges. Run
+//! same check, since the range check commits H before its challenges. Run
 //! after `provenance setup` and `provenance demo`.
 
 use std::{

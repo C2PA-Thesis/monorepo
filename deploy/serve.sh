@@ -9,7 +9,7 @@ set -euo pipefail
 release=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 data=${PROVENANCE_DATA:-/var/lib/provenance}
 bundle=io.github.c2pa-thesis.capture-app
-# The paid team. SSM's team-id wins when present.
+# The Apple team that signs the app. SSM's team-id wins when present.
 team=678K8MRCKG
 imds=http://169.254.169.254/latest
 args=(--open-registration)
@@ -35,4 +35,4 @@ if token=$(curl -sf --max-time 2 -X PUT "$imds/api/token" -H 'X-aws-ec2-metadata
 fi
 export PROVENANCE_APP_ID=${PROVENANCE_APP_ID:-$team.$bundle}
 exec "$release/bin/provenance" --home "$data/home" serve \
-  --captures "$data/captures" --web "$release/web" "${args[@]}"
+  --captures "$data/captures" "${args[@]}"

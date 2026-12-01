@@ -4,7 +4,7 @@
   "type": "module",
   "description": "The page a phone opens to capture a photo and sign its receipt on the device",
   "scripts": {
-    "wasm": "cargo build --profile wasm -p fingerprint --target wasm32-unknown-unknown --manifest-path ../Cargo.toml && mkdir -p public && cp ../target/wasm32-unknown-unknown/wasm/fingerprint.wasm public/fingerprint.wasm",
+    "wasm": "cargo build --profile wasm -p fingerprint --target wasm32-unknown-unknown --manifest-path ../../Cargo.toml && mkdir -p public && cp ../../target/wasm32-unknown-unknown/wasm/fingerprint.wasm public/fingerprint.wasm",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run"

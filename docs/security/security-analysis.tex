@@ -50,13 +50,13 @@ commitment to its coordinate, a Groth16 proof shows that the coordinate lies in
 a published H3 cell, and a HyperVerITAS proof shows that the published image is
 a crop of the fingerprinted photo. We report three soundness findings, two
 privacy findings and the trust boundary of the design. Two of the soundness
-findings need nothing but the published file: with the first, a third party
-replaces the published image and keeps the original proof; with the second, it
-proves that an image of its choice is a crop of the signed original, without
-ever seeing that original. Each executed finding comes with a test in the
-repository that passes while the attack works; the fix for each finding is
-planned as a separate change that turns its test into a rejection. Anything we
-did not execute is marked as such.
+findings needed nothing but the published file: with the first, a third party
+could replace the published image and keep the original proof; with the second,
+it could prove that an image of its choice is a crop of the signed original,
+without ever seeing that original. Each executed finding came with a test in the
+repository that passed while the attack worked; the fixes for A1, A2, A3 and A5
+have since turned those tests into rejections (Section~\ref{sec:status}).
+Anything we did not execute is marked as such.
 \end{abstract}
 
 \tableofcontents
@@ -68,20 +68,23 @@ zk-Location fork it pins (\code{cc8f1c7}) and the HyperPlonk fork that provides
 the polynomial commitment (\code{glgreiner/hyperplonk} at \code{bed02ac}). It
 covers the parts every deployment shares: the receipt, the location proof, the
 crop proof, the C2PA assertion and the reader's verifier. The phone web app and
-its capture server are out of scope because they are being replaced; their
-issues are listed as assumptions in Section~\ref{sec:assumptions}.
+its capture server are out of scope; their issues are listed as assumptions in
+Section~\ref{sec:assumptions}. Line references in the body are to
+\code{eb9087e}, and test names are those of the attack tests added on top of it
+in \#14 (\code{1c3e3d4}). Section~\ref{sec:status} gives the state of each
+finding at \code{main} and the tests that check it today.
 A2 and A3 were also run against the reference implementation of HyperVerITAS
 (\code{glgreiner/HyperVerITAS} at \code{915c48a}), as described in their
 Origin items.
 
 Every finding names the code it depends on and its status:
 \begin{description}[itemsep=0pt]
-  \item[\status{executed}] a test in the repository runs the attack against
-    the unmodified verifier, and the verifier accepts.
+  \item[\status{executed}] a test in the repository ran the attack against
+    the unmodified verifier, and the verifier accepted.
   \item[\status{by inspection}] the argument comes from reading the code; there
     is no test.
 \end{description}
-A passing attack test means the vulnerability is present. The fix for a finding
+A passing attack test meant the vulnerability was present. The fix for a finding
 inverts its test: the same forged input must then be rejected.
 
 \section{The pipeline and what it claims}
@@ -154,6 +157,71 @@ B3 & Both setups are single-party & C1, C2 & setup operator & by inspection \\
 \end{tabularx}
 \end{table}
 
+\section{Status at main}\label{sec:status}
+
+State of each finding at \code{main} as of \code{fdfa6da}. PR numbers are
+pull requests in \code{C2PA-Thesis/monorepo}. A fixed finding's attack test now
+asserts that the forged input is rejected; CI runs every test listed here
+(\code{provenance.yml}).
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+ID & Status & Fix & Checked by \\
+\midrule
+A1 & fixed & \#13: the envelope seals the eight hints (zk-Location fork
+  \code{793d561}) &
+  \code{TestAttackForgedHintsNoLongerProveAgainstTheSealedEnvelope} in
+  \code{location-proof/zkloc/attack_test.go} \\
+\addlinespace
+A2 & fixed & \#18: the transcript starts from a SHA-256 of the statement,
+  published pixels and fingerprint included. The format magic stayed
+  \code{HVPST003}; \#41 bumps it to \code{HVPST004} &
+  \code{fiat_shamir_substituted_crop_is_rejected};
+  end to end, \code{substituted_crop_is_rejected_by_the_crop_proof} \\
+\addlinespace
+A3 & fixed & \#26: $H$ is committed and absorbed before the range-check
+  challenges &
+  \code{forged_crop_of_another_picture_is_rejected};
+  end to end, \code{forged_crop_proof_is_rejected_by_the_range_check} \\
+\addlinespace
+A4 & documented & none; README, Known limits &
+  \code{commitments_identify_the_original_image}, which passes while the
+  commitments identify the original \\
+\addlinespace
+A5 & fixed & \#13: the reader refuses a cell outside resolutions 4 to 9,
+  outside the circuit (\code{check_cell} in
+  \code{crates/provenance/src/verify.rs}) &
+  \cmd{provenance attack} case \code{fine-cell}, now rejected by the location
+  proof; \code{refuses_resolutions_outside_four_to_nine} for the API \\
+\addlinespace
+B1 & documented & none; iPhones sign with a Secure Enclave key (\#13) and
+  can send an App Attest attestation (\#21, \#24), which the reader does not see &
+  \cmd{provenance attack} case \code{signed-elsewhere}, accepted on purpose \\
+\addlinespace
+B2 & not fixed & none; README, Known limits & none \\
+\addlinespace
+B3 & documented & none; README, Known limits & none \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A1's fix moves trust to the device, as its Fix item says.
+\code{TestAttackHintsSealedByTheSignerStillProveAnotherCell} in the same file
+passes while it holds: hints of another coordinate, sealed into a new
+envelope, prove and verify for that coordinate's cell, and only the device
+signature on the envelope refuses them. The test names in the crop-proof rows
+are in \code{crates/crop-proof/tests/} (\code{attack_fiat_shamir.rs},
+\code{attack_range_check.rs}, \code{attack_commitment_linkage.rs}) and the end
+to end ones in \code{crates/provenance/tests/forged_crops.rs}.
+
+The A2 and A3 attacks against the reference implementation are in
+\code{docs/security/hyperveritas-upstream} (\#33): \code{reproduce.sh} runs
+both against \code{glgreiner/HyperVerITAS} at \code{915c48a} and exits non-zero
+if a case ends differently from its README. CI only builds the A2 forger, since
+the run needs a nightly toolchain and about 7\,GB of memory.
+
 \section{Soundness}
 
 \begin{finding}{A1}{The trigonometric hints are not bound to the coordinate}
@@ -179,7 +247,8 @@ B3 & Both setups are single-party & C1, C2 & setup operator & by inspection \\
 \item[Fix.] Two options. (a) The device computes the hints at capture and the
   envelope commits to them, $E=\mathrm{MiMC}(\theta,\phi,s,\text{hints})$, so
   the prover cannot change them. This is implemented on the fork's branch
-  \code{c2p-77-sealed-hints} (\code{793d561}), not yet in the monorepo. We
+  \code{c2p-77-sealed-hints} (\code{793d561}), not in the monorepo at
+  \code{eb9087e}. We
   measured 21{,}161 to 23{,}793 constraints (+12.4\%). It moves trust: the cell
   is then correct for the hints the device signed, so the device is trusted for
   the trigonometry as well as for the coordinate. (b) Bound the hints in the
@@ -396,7 +465,7 @@ B3 & Both setups are single-party & C1, C2 & setup operator & by inspection \\
 
 \section{Assumptions outside the proof pipeline}\label{sec:assumptions}
 
-These concern the phone web app and the capture server, which will change.
+These concern the phone web app and the capture server.
 \begin{itemize}[itemsep=2pt]
   \item The server receives the exact coordinate, the salt and the original to
     build both proofs. We assume it is trusted with them.
@@ -433,6 +502,9 @@ document is a claim about them.
 \end{itemize}
 
 \section{Fix plan}
+
+The plan as written at \code{eb9087e}. Section~\ref{sec:status} records what
+landed.
 
 \begin{table}[H]
 \small

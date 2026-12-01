@@ -1,6 +1,6 @@
 import Foundation
 
-/// The QR payload the presenter page shows, and that `GET /api/v2/pairing` returns.
+/// The pairing payload that `GET /api/v2/pairing` returns.
 struct PairingPayload: Codable, Equatable, Sendable {
     static let paramNames = ["proving.key", "circuit.r1cs"]
     /// The port `provenance serve` uses for its TLS listener.
@@ -13,17 +13,6 @@ struct PairingPayload: Codable, Equatable, Sendable {
     let params: [String: String]
 
     /// `requireAddress` is false in the Simulator, which reaches the Mac on localhost.
-    static func parse(_ text: String, requireAddress: Bool = true) throws -> PairingPayload {
-        let payload: PairingPayload
-        do {
-            payload = try JSONDecoder().decode(PairingPayload.self, from: Data(text.trimmingCharacters(in: .whitespacesAndNewlines).utf8))
-        } catch {
-            throw CaptureError("this is not a pairing code from provenance serve")
-        }
-        try payload.validate(requireAddress: requireAddress)
-        return payload
-    }
-
     func validate(requireAddress: Bool = true) throws {
         guard v == 1 else { throw CaptureError("pairing code version \(v) is not supported; update the app") }
         guard HexText.isLowercase(pin, count: 64) else { throw CaptureError("the pairing code has no valid certificate pin") }
@@ -67,8 +56,9 @@ struct AppAttestation: Encodable, Equatable, Sendable {
     }
 }
 
-/// `GET /api/v2/server`: the QR payload without the token. It comes over the
-/// pinned connection, so the digests are as good as the QR code's.
+/// `GET /api/v2/server`: the pairing payload without the token and the pin,
+/// plus whether registration is open. It comes over the pinned connection, so
+/// the digests are as good as the pairing payload's.
 struct ServerInfo: Decodable, Equatable, Sendable {
     let v: Int
     let urls: [String]
@@ -196,7 +186,7 @@ struct CaptureUpload: Encodable, Sendable {
         try container.encode(cell, forKey: .cell)
         try container.encode(resolution, forKey: .resolution)
         try container.encode(crop, forKey: .crop)
-        // Left out when there is no turn, so a crop alone still uploads to a laptop that predates turns.
+        // Left out when there is no turn; the server defaults it to zero.
         if turn != .zero { try container.encode(turn, forKey: .turn) }
         // The server wants an explicit null, not a missing key.
         try container.encode(accuracyMeters, forKey: .accuracyMeters)

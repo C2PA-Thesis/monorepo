@@ -36,10 +36,6 @@ struct LaptopAPI: Sendable {
         return try HTTP.decode(Trust.self, try await http.get("/api/devices/\(device)")).trusted
     }
 
-    /// Only for the published cell: the outline of a cell the user only previewed would tell the laptop more than the file does.
-    func outline(_ cell: String) async throws -> Outline {
-        try HTTP.decode(Outline.self, try await http.get("/api/cells/\(cell)"))
-    }
 
     func upload(_ upload: CaptureUpload) async throws -> Accepted {
         try HTTP.decode(Accepted.self, try await http.post("/api/v2/captures", json: upload))
@@ -70,14 +66,7 @@ enum LocalPairing {
     static let base = URL(string: "http://127.0.0.1:8791")!
 
     static func fetch() async throws -> PairingPayload {
-        let payload: PairingPayload
-        do {
-            payload = try HTTP.decode(PairingPayload.self, try await get("/api/v2/pairing"))
-        } catch let error as HTTPError where error.status == 404 {
-            // The presenter page's route wraps the same payload as {"qr": ...}.
-            struct Session: Decodable { let qr: PairingPayload }
-            payload = try HTTP.decode(Session.self, try await get("/api/v2/session")).qr
-        }
+        let payload = try HTTP.decode(PairingPayload.self, try await get("/api/v2/pairing"))
         try payload.validate(requireAddress: false)
         return payload
     }
@@ -98,7 +87,7 @@ struct Pairing: Codable, Equatable, Sendable {
     var pin: String
     var device: String
     var kind: DeviceKeyKind
-    /// The kind as the laptop recorded it. Nil for pairings saved before it was kept.
+    /// The kind as the server recorded it, when it said.
     var shownKind: String? = nil
     /// Why the key paired without an App Attest attestation, when it did.
     var attestNote: String? = nil

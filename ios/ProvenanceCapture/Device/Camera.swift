@@ -158,7 +158,8 @@ extension Camera: AVCapturePhotoCaptureDelegate {
 /// The live camera image.
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
-    /// Aspect fit shows the whole frame, all of which the photo keeps.
+    /// The camera screen passes aspect fit, which shows the whole frame the
+    /// photo keeps.
     var gravity = AVLayerVideoGravity.resizeAspectFill
 
     final class PreviewView: UIView {

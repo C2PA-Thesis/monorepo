@@ -1,4 +1,4 @@
-//! Plain C ABI for the browser build, small enough to call from hand-written
+//! Plain C ABI for the WebAssembly build, small enough to call from hand-written
 //! JavaScript without a bindings generator. Pointers are offsets into the
 //! module's linear memory; the caller allocates with `alloc`.
 
@@ -12,9 +12,9 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
     ptr
 }
 
-/// Writes rows `row_start..row_end` of one channel's hash to `out`. The page
-/// checks the size against `MAX_PIXELS` before it gets here; a longer channel
-/// would hash, but no proof could use it.
+/// Writes rows `row_start..row_end` of one channel's hash to `out`. The
+/// caller checks the size against `MAX_PIXELS`; a longer channel would hash,
+/// but no proof could use it.
 ///
 /// # Safety
 /// `pixels` must point to `len` readable bytes and `out` to
@@ -33,14 +33,14 @@ pub unsafe extern "C" fn hash_rows(
     hash_rows_into(pixels, rows, out);
 }
 
-/// The most pixels an original may have, so the page does not repeat it.
+/// The most pixels an original may have, so a caller does not repeat it.
 #[no_mangle]
 pub extern "C" fn max_pixels() -> usize {
     MAX_PIXELS
 }
 
-/// Fills `out` with `len` values of one channel of the test image, for the
-/// page's self-test.
+/// Fills `out` with `len` values of one channel of the test image, for a
+/// caller's self-test.
 ///
 /// # Safety
 /// `out` must point to `len` writable bytes.

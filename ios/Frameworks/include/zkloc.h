@@ -4,7 +4,9 @@
  *
  * Every function returns a NUL-terminated UTF-8 JSON string that the caller
  * releases with zkloc_free: the result, or {"error":"<message>"} on failure.
- * No Go panic crosses the boundary. Inputs are borrowed for the call only.
+ * A Go panic in the calling goroutine comes back as an error; one in a
+ * goroutine gnark starts still aborts the app. Inputs are borrowed for the
+ * call only.
  *
  * Secrets JSON: {"latitude":<deg>,"longitude":<deg>,"salt":"0x<64 hex>",
  * "hints":[8 uint32]}. Latitude, longitude and salt are required; "hints" is
@@ -19,7 +21,7 @@
  *
  * zkloc_prove does not check the params themselves: a damaged proving.key
  * can give a proof that does not verify, or exhaust memory and abort the
- * app. Compare the files with the SHA-256 values from the pairing QR first.
+ * app. Compare the files with the SHA-256 values from the pairing payload first.
  *
  * On iOS the Go runtime needs CoreFoundation (the ZKLocFFI module map links
  * it) and changes the working directory to the app bundle at load, so pass

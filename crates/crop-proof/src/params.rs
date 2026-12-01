@@ -130,8 +130,8 @@ fn load_member<T: CanonicalDeserialize + CanonicalSerialize>(dir: &Path, name: &
         Digest256::of(&bytes) == *expected,
         "{name} does not match the SHA-256 in metadata.json"
     );
-    // Unchecked: validating every curve point took minutes, and the digest
-    // above already pins the file to what setup wrote.
+    // Unchecked: validating every curve point takes minutes. The digest above
+    // only catches a file that differs from metadata.json.
     let mut reader = bytes.as_slice();
     let value = T::deserialize_uncompressed_unchecked(&mut reader)
         .with_context(|| format!("malformed {name}"))?;

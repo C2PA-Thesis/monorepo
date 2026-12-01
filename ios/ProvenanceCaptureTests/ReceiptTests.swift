@@ -4,8 +4,8 @@ import XCTest
 @testable import ProvenanceCapture
 
 final class ReceiptTests: XCTestCase {
-    /// The fixture is JSON.stringify of the same values, exactly as
-    /// web/src/receipt.ts signedBytes builds them (Fixtures/receipt-signed-bytes.json).
+    /// The fixture is JSON.stringify of the same values, the compact JSON the
+    /// receipt signs (Fixtures/receipt-signed-bytes.json).
     func testSignedBytesMatchTheWebAndRustFormat() throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "receipt-signed-bytes", withExtension: "json"))
         let expected = try Data(contentsOf: url)

@@ -25,7 +25,7 @@ laptop, so they are for test photos.
 ## What runs
 
 - `.github/workflows/build-release.yml` builds a release in an `amazonlinux:2023` container
-  with `build.sh`: `provenance`, `location-proof`, `web/dist` and the scripts below.
+  with `build.sh`: `provenance`, `location-proof` and the scripts below.
   Both binaries link against glibc, so they are built on the instance's OS.
 - `.github/workflows/release.yml`, on a push to `main` or `dev`, runs `ship.sh` in the
   GitHub environment `prod` or `dev`. It takes an AWS role through OIDC, uploads the
@@ -116,17 +116,18 @@ To build the app for these servers, fill `servers.json` with each environment's 
 (the stack output `Address`, as `https://<ip>:8792`) and the pin the deploy prints
 (`live at https://<ip>:8792, pin <pin>`).
 
-## Pairing with the QR code
+## Pairing payload
 
-`/screen` and the pairing token only answer on the instance itself. To open them from a
-laptop with access to the account:
+The pairing token only answers on the instance itself. To read it from a laptop with access
+to the account:
 
 ```bash
 aws ssm start-session --target <instance id> --document-name AWS-StartPortForwardingSession \
   --parameters portNumber=8791,localPortNumber=8791
 ```
 
-Then open `http://localhost:8791/screen` and scan the QR code with the app.
+Then `curl -s http://localhost:8791/api/v2/pairing` prints the payload the app pairs with.
+The app has no QR scanner: it registers on its own, as above.
 
 ## Checked on prod
 

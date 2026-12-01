@@ -23,7 +23,7 @@ use crate::capture::write_private;
 ///
 /// The signed bytes are the compact JSON of the first four fields, in this
 /// order, with the fingerprint's own field order. A device that builds the
-/// receipt elsewhere, like the capture page, must serialize it identically.
+/// receipt elsewhere, like the app, must serialize it identically.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Receipt {
@@ -103,7 +103,7 @@ impl Receipt {
 }
 
 /// Stand-in for the camera's hardware key. The demo signs with one of these
-/// on the laptop; the capture page keeps its own in the browser.
+/// on the laptop.
 pub struct DeviceKey(SigningKey);
 
 impl DeviceKey {
@@ -137,8 +137,8 @@ impl DeviceKey {
 }
 
 /// The device public keys a reader accepts: one PEM file per key in a
-/// directory, named by key id. Setup adds the laptop's simulated device and
-/// pairing adds the phone's.
+/// directory, named by key id. Setup adds the laptop's simulated device, and
+/// pairing or registration adds the phone's.
 pub struct TrustedKeys(Vec<(String, VerifyingKey)>);
 
 impl TrustedKeys {

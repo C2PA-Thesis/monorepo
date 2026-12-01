@@ -1,6 +1,7 @@
 //! Upstream code on this machine: HyperVerITAS and ZKLP as published, and the
-//! fingerprint the capture page runs. Each builds into the run's scratch
-//! space. A baseline that cannot build is skipped; it never stops the run.
+//! fingerprint built for WebAssembly. Each builds once into
+//! `target/bench/upstream`, shared between runs. A baseline that cannot build
+//! is skipped; it never stops the run.
 
 use std::{
     env, fs, iter,
@@ -244,7 +245,7 @@ fn prepare_wasm(lab: &Lab, case: &Case, repository: &Path) -> Result<()> {
 #[derive(Serialize, Deserialize)]
 struct WasmReply {
     seconds: f64,
-    /// The hash of all three channels, as the page gets it from the module.
+    /// The hash of all three channels, as the module returns it.
     elements: String,
 }
 

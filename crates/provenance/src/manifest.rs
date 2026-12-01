@@ -15,10 +15,8 @@ pub const LABEL: &str = "io.github.c2pa-thesis.zkloc";
 /// The label before, under the university's domain, which is not ours to use.
 /// Still read so files published with it keep verifying.
 pub const LEGACY_LABEL: &str = "edu.utdt.td8.zkloc";
-/// 6 adds the turn. A version 5 file has none and still verifies, since the
-/// crop proof hashes no turn into its statement when there is none. Version 5
-/// allowed any original up to 2^19 pixels and bound the crop proof to its
-/// whole statement; version 4 added the trigonometric hints to the envelope.
+/// A version 5 file has no turn and still verifies: the crop proof hashes no
+/// turn into its statement when there is none.
 pub const VERSION: u32 = 6;
 const NO_TURN_VERSION: u32 = 5;
 
@@ -31,7 +29,7 @@ pub struct Assertion {
     pub cell: String,
     /// The rectangle of the original the crop proof claims these pixels are.
     pub crop: Rect,
-    /// Quarter turns clockwise applied after the crop. Absent before version 6.
+    /// Quarter turns clockwise applied after the crop. Absent in version 5.
     #[serde(default)]
     pub turn: Turn,
     /// Base64 BN254 Groth16 proof from location-proof.

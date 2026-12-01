@@ -1,13 +1,6 @@
-//! The published proof leaks a deterministic commitment to the original image.
-//!
-//! The proof's first three commitments are `Pcs::commit` of the original's
-//! channels under the public prover params. Anyone with a candidate original
-//! can recompute them and check for an exact match, and the public fingerprint
-//! is likewise reproduced only by the true original. So the "privacy" of the
-//! un-published right half is only as strong as the attacker's ability to guess
-//! the original, not a cryptographic hiding property.
-//!
-//! This test demonstrates the leak by PASSING.
+//! The proof's first three commitments are deterministic commitments to the
+//! original's channels under the public prover params. Anyone with a candidate
+//! original can recompute them and compare. The test passes while that holds.
 
 mod support;
 
@@ -15,7 +8,7 @@ use crop_proof::{hooks, Fingerprint};
 use support::honest;
 
 #[test]
-#[ignore = "proves over 2^19 pixels; run with: cargo test --release -p crop-proof --features attack-hooks -- --ignored"]
+#[ignore = "proves over 2^19 pixels; run with: cargo test --release -p crop-proof -- --ignored"]
 fn commitments_identify_the_original_image() {
     let h = honest::build(7);
     let published = hooks::image_commitments(&h.proof).unwrap();
