@@ -21,7 +21,7 @@
  *
  * zkloc_prove does not check the params themselves: a damaged proving.key
  * can give a proof that does not verify, or exhaust memory and abort the
- * app. Compare the files with the SHA-256 values from the pairing QR first.
+ * app. Compare the files with the SHA-256 values from the pairing payload first.
  *
  * On iOS the Go runtime needs CoreFoundation (the ZKLocFFI module map links
  * it) and changes the working directory to the app bundle at load, so pass

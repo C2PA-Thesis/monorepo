@@ -83,9 +83,9 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Serve the capture API, and the capture page when given, for a phone to use.
+    /// Serve the capture API for the app.
     Serve {
-        /// Port on 127.0.0.1, for this laptop and the tunnel.
+        /// Port on 127.0.0.1, for this machine.
         #[arg(long, default_value_t = 8791)]
         port: u16,
         /// Port on every address, with TLS, for the app on the local network.
@@ -94,19 +94,13 @@ enum Command {
         /// Serve only on 127.0.0.1, without the app's TLS listener.
         #[arg(long)]
         no_tls: bool,
-        /// Another https address for the app's QR code, tried first, such as a
+        /// Another https address for the pairing payload, tried first, such as a
         /// public IP no interface carries. Repeatable.
         #[arg(long = "app-url", value_name = "URL", conflicts_with = "no_tls")]
         app_urls: Vec<String>,
         /// Where uploaded captures land, one directory each.
         #[arg(long, default_value = "captures")]
         captures: PathBuf,
-        /// Built pages to serve: the capture page at `/`, the presenter page at `/screen`.
-        #[arg(long)]
-        web: Option<PathBuf>,
-        /// The tunnel's https address, for the QR code on the presenter page.
-        #[arg(long, env = "PUBLIC_URL")]
-        public_url: Option<String>,
         /// Store uploads without publishing them.
         #[arg(long)]
         no_publish: bool,
@@ -280,8 +274,6 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
             no_tls,
             app_urls: extra_app_urls,
             captures,
-            web,
-            public_url,
             no_publish,
             app_id,
             require_attestation,
@@ -294,7 +286,6 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
                 false => Some(workspace.tls().load()?),
             };
             let mut server = Server::new(workspace, captures.clone())
-                .public_url(public_url)
                 .app_attest(app_id.clone(), require_attestation)?
                 .on_change(serve_listener(ui.json));
             if open_registration {
@@ -330,18 +321,13 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
             if ui.json {
                 ui.emit(&serde_json::json!({
                     "event": "serving", "url": url, "captures": captures,
-                    "pairing_code": server.pairing_code(), "pair_url": server.pair_url(),
                     "app_urls": app_urls, "pin": tls.as_ref().map(|tls| &tls.pin),
                     "app_id": app_id, "require_attestation": require_attestation,
                     "open_registration": open_registration,
                     "max_risk_metric": devicecheck_key_id.as_ref().map(|_| max_risk_metric),
                 }));
             } else {
-                let mut fields = vec![
-                    ("url", url.clone()),
-                    ("captures", shown(&captures)),
-                    ("pair", server.pairing_code().to_string()),
-                ];
+                let mut fields = vec![("url", url.clone()), ("captures", shown(&captures))];
                 if let Some(tls) = &tls {
                     let app = match app_urls.is_empty() {
                         true => format!("port {tls_port}, but no network address yet"),
@@ -349,9 +335,6 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
                     };
                     fields.insert(1, ("app", app));
                     fields.insert(2, ("pin", short(&tls.pin)));
-                }
-                if web.is_some() {
-                    fields.insert(1, ("screen", format!("{url}/screen")));
                 }
                 fields.push((
                     "app attest",
@@ -371,9 +354,6 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
                         },
                     ));
                 }
-                if let Some(pair_url) = server.pair_url() {
-                    fields.insert(0, ("phone", pair_url));
-                }
                 ui.header("serve", &fields);
                 ui.note(match no_publish {
                     false => "Each upload is proved, signed and verified here as soon as it arrives. Ctrl-C stops.\n",
@@ -381,7 +361,7 @@ fn run(cli: Cli, ui: &Ui) -> Result<ExitCode> {
                 });
             }
             let tls = tls.map(|tls| (tls.config, tls_port));
-            serve::run(Arc::new(server).router(web), port, tls)?;
+            serve::run(Arc::new(server).router(), port, tls)?;
         }
         Command::Verify { file, cell } => {
             ensure!(file.exists(), "{} does not exist", file.display());

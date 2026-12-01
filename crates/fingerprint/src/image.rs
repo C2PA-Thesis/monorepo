@@ -40,8 +40,8 @@ impl Size {
 
     /// The size an original of a `width` x `height` photo gets: the photo
     /// itself if it fits in `MAX_PIXELS`, otherwise the largest size with
-    /// the same aspect ratio that does. The app and the capture page compute
-    /// the same thing with the same float operations.
+    /// the same aspect ratio that does. The app computes the same thing with
+    /// the same float operations.
     pub fn fit(width: usize, height: usize) -> Size {
         let photo = Size { width, height };
         if photo.check().is_ok() {
@@ -101,8 +101,8 @@ impl RgbImage {
 }
 
 /// Channel `channel` of the deterministic test image, `pixels` values long.
-/// The web test, the C check and the app get it from here, so every build of
-/// the fingerprint is checked against a pinned digest.
+/// The C check and the app get it from here, so every build of the
+/// fingerprint is checked against a pinned digest.
 pub fn test_channel(channel: usize, pixels: usize) -> Vec<u8> {
     (0..pixels)
         .map(|i| ((i * 7 + channel * 13 + (i >> 9)) & 0xff) as u8)

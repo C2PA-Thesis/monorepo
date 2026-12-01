@@ -1,5 +1,11 @@
 # Capture and presenter pages
 
+Archived. The server no longer serves these pages, and the routes they call
+(`/api/pair`, `/api/cell`, `/api/captures`, `/api/session`, `/screen`) are
+gone. They last ran end to end at `fdfa6da`; check that commit out to run
+them. CI still builds them and checks the envelope, the receipt bytes and the
+wasm fingerprint against their vectors.
+
 Two pages, served by `provenance serve --web web/dist`.
 
 - **Capture page** (`index.html`, at `/`). What a phone's browser opens. It
@@ -15,7 +21,7 @@ Two pages, served by `provenance serve --web web/dist`.
   cell on a map, and a tab that verifies any dropped PNG. Its calls only
   answer on the laptop itself.
 
-The native app in [`ios/`](../ios/README.md) is the recommended way to
+The native app in [`ios/`](../../ios/README.md) is the recommended way to
 capture: it keeps the coordinate and the salt on the phone and sends the
 laptop a location proof instead. The capture page remains for phones without
 the app.

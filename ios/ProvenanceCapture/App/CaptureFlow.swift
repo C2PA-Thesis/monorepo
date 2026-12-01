@@ -306,7 +306,7 @@ final class CaptureFlow {
         }
     }
 
-    /// Registers with a server compiled into the app, without a QR code. The
+    /// Registers with a server compiled into the app, without pairing. The
     /// pin comes from the build, the parameter digests from the server over
     /// the pinned connection, and trust from App Attest.
     func register(with server: KnownServer) async {

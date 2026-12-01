@@ -6,7 +6,7 @@
 //! at 798554f, MIT, see LICENSE). The crop proof checks a published image
 //! against this value, and the capture device signs it. Both sides must
 //! compute it identically, so this crate builds natively for the prover and
-//! for `wasm32-unknown-unknown` for the capture page (see `wasm.rs`).
+//! for `wasm32-unknown-unknown` (see `wasm.rs`).
 
 use anyhow::{anyhow, ensure, Context, Result};
 use ark_ff::{BigInteger, PrimeField, Zero};
@@ -30,7 +30,7 @@ pub const HASH_ROWS: usize = 128;
 /// Bytes of one field element in the fingerprint's binary form.
 pub const ELEMENT_BYTES: usize = 32;
 
-/// Test vector shared with the capture page and the C ABI: the SHA-256 of all
+/// Test vector shared with the C ABI and the app: the SHA-256 of all
 /// 384 elements of the fingerprint of `test_image(TEST_SIZE)`, channel by
 /// channel, in binary.
 pub const TEST_IMAGE_DIGEST: &str =
@@ -144,7 +144,7 @@ fn write_elements(elements: &[F], out: &mut [u8]) {
 }
 
 /// Rows `rows` of one channel's hash as big-endian 32-byte elements, for
-/// callers that split the work themselves, like the page's web workers.
+/// callers that split the work themselves, like several wasm instances.
 pub fn hash_rows_into(pixels: &[u8], rows: std::ops::Range<usize>, out: &mut [u8]) {
     let first = rows.start;
     let elements = parallel_map(rows.len(), |offset| hash_row(pixels, first + offset));
@@ -228,8 +228,8 @@ fn parallel_map<T: Send>(count: usize, task: impl Fn(usize) -> T + Sync) -> Vec<
         .collect()
 }
 
-/// The browser has no threads inside one wasm instance; the page runs
-/// several instances in web workers instead.
+/// One wasm instance has no threads; a caller runs several instances
+/// instead.
 #[cfg(target_arch = "wasm32")]
 fn parallel_map<T>(count: usize, task: impl Fn(usize) -> T) -> Vec<T> {
     (0..count).map(task).collect()
@@ -308,7 +308,7 @@ mod tests {
         (hex::encode(Sha256::digest(&binary)), binary)
     }
 
-    /// `Fingerprint::of` and `hash_rows_into`, the page's path, against the
+    /// `Fingerprint::of` and `hash_rows_into`, the wasm path, against the
     /// pinned digest. One fingerprint per test: CI runs these tests unoptimized.
     #[test]
     fn test_image_fingerprint_digest() {
@@ -325,7 +325,7 @@ mod tests {
     }
 
     /// The 4:3 original of a 12 MP photo, the size the app sends, so the
-    /// page and the app can pin a size that is not a power of two.
+    /// app can pin a size that is not a power of two.
     #[test]
     fn four_by_three_fingerprint_digest() {
         let size = Size::fit(4032, 3024);

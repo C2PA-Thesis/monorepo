@@ -1,4 +1,4 @@
-// Hashes three channels with the module the capture page loads, on one thread.
+// Hashes three channels with the WebAssembly build of the fingerprint, on one thread.
 // Usage: node wasm-fingerprint.mjs MODULE PLANES, where PLANES is R, G, B
 // back to back. The hash rows match crates/fingerprint/src/lib.rs.
 import { readFileSync } from "node:fs";

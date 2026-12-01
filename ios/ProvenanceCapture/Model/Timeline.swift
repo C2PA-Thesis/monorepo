@@ -1,7 +1,7 @@
 import Foundation
 
 /// The publish stages and the reader checks as a list, built from the events
-/// `provenance serve` reports. The same rows and rules as web/src/timeline.ts.
+/// `provenance serve` reports.
 enum Timeline {
     struct Row: Sendable {
         let key: String

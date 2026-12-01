@@ -1,10 +1,10 @@
 //! C ABI over the lattice fingerprint for native callers, mainly the iOS
 //! capture app. The header is `ios/Frameworks/include/fingerprint.h`.
 //!
-//! The output layout is the capture page's: R, G, then B, `HASH_ROWS`
-//! big-endian 32-byte field elements each, the values `Fingerprint::of`
-//! writes in hex. Every function that can fail returns a status instead of
-//! panicking, because unwinding into C or Swift is undefined behaviour.
+//! The output layout is R, G, then B, `HASH_ROWS` big-endian 32-byte field
+//! elements each, the values `Fingerprint::of` writes in hex. Every function
+//! that can fail returns a status instead of panicking, because unwinding into
+//! C or Swift is undefined behaviour.
 
 use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
