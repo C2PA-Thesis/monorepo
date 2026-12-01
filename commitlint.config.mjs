@@ -7,6 +7,7 @@ export default {
       'always',
       [
         // Top level folders.
+        'archive',
         'c2pa',
         'deploy',
         'docs',
