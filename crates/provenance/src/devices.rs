@@ -18,7 +18,7 @@ pub enum DeviceKind {
     SecureEnclave,
     /// The app, with a key in the Keychain (the simulator has no Secure Enclave).
     Software,
-    /// A key from the browser capture page, which is gone. Kept so the
+    /// A key from the browser capture page, now in `archive/web`. Kept so the
     /// sidecars and captures it left still read.
     Browser,
     /// The laptop's own key, which signs the demo's simulated captures.

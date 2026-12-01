@@ -1,0 +1,47 @@
+name: archive
+
+on:
+  push:
+    # Written out twice: actionlint 1.7.7 reads no YAML anchors.
+    paths:
+      - 'archive/**'
+      - 'crates/fingerprint/**'
+      - '.github/workflows/archive.yml'
+  pull_request:
+    paths:
+      - 'archive/**'
+      - 'crates/fingerprint/**'
+      - '.github/workflows/archive.yml'
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: archive/web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: archive/web/package-lock.json
+
+      - name: Add the WebAssembly target for the fingerprint
+        run: rustup target add wasm32-unknown-unknown
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the fingerprint for the browser
+        run: npm run wasm
+
+      - name: Check the envelope, the receipt bytes and the wasm digest against their vectors
+        run: npm test
+
+      - name: Type-check and build the page
+        run: npm run build

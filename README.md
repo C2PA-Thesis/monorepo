@@ -96,6 +96,7 @@ flowchart LR
 | `c2pa` | The first custom assertion round trip with `c2patool` |
 | `scripts` | `setup.sh` once, then `demo.sh phone` or `demo.sh`. `bench.sh` runs the benchmark suite |
 | `deploy` | The dev and prod servers on EC2: `dev` deploys to dev and `main` to prod. See [deploy/README.md](deploy/README.md) |
+| `archive/web` | The browser capture and presenter pages, no longer served. See [archive/web/README.md](archive/web/README.md) |
 
 ### Code from other repositories
 
@@ -218,8 +219,8 @@ The coordinate is a test input. The cell holds if the signing device computed th
 
 `provenance devices` prints one line per trusted key: its id, its kind
 (`attested: secure-enclave (development)` or `(production)`, `declared:
-secure-enclave` or `software` for the app, `browser` for the browser capture
-page this repository had before,
+secure-enclave` or `software` for the app, `browser` for the archived browser
+capture page,
 `laptop` for the demo's key, `unknown` for keys paired before kinds were
 recorded), its name and when it was paired. A Secure Enclave key shows as
 attested only when its pairing carried an App Attest attestation that this
@@ -321,8 +322,8 @@ Every refusal is a 400 with `{"error": "..."}`, and every other error on any
 route answers the same body with its own status, such as 413 for a body over
 8 MiB.
 `crates/provenance/tests/serve.rs` exercises the checks, app pairing, token
-expiry and rotation, the parameter route against the pairing
-payload's digests, the TLS listener with the pinned key, an app upload with a proof from
+expiry and rotation, the parameter route against the pairing payload's
+digests, the TLS listener with the pinned key, an app upload with a proof from
 `location-proof prove` that leaves no secrets on disk, and that nothing private
 answers a request through a tunnel. It runs in CI after setup.
 
@@ -331,8 +332,8 @@ libraries and computes the fingerprint and the cell itself. The fingerprint
 also builds for `wasm32-unknown-unknown` (`cargo build --profile wasm -p
 fingerprint --target wasm32-unknown-unknown`), which the benchmark runs in
 Node. On an iPhone running iOS 18.7 the same build ran in Safari in 12.8 s
-across four web workers, with the same digest as the native build (measured on
-2026-09-16).
+across four web workers, in the capture page now in `archive/web`, with the
+same digest as the native build (measured on 2026-09-16).
 
 Trusted device keys live in `.provenance/trusted/`, one PEM per key, named by
 key id, with an optional `<id>.json` next to it holding the kind, name and
