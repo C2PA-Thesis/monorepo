@@ -66,14 +66,7 @@ enum LocalPairing {
     static let base = URL(string: "http://127.0.0.1:8791")!
 
     static func fetch() async throws -> PairingPayload {
-        let payload: PairingPayload
-        do {
-            payload = try HTTP.decode(PairingPayload.self, try await get("/api/v2/pairing"))
-        } catch let error as HTTPError where error.status == 404 {
-            // The presenter page's route wraps the same payload as {"qr": ...}.
-            struct Session: Decodable { let qr: PairingPayload }
-            payload = try HTTP.decode(Session.self, try await get("/api/v2/session")).qr
-        }
+        let payload = try HTTP.decode(PairingPayload.self, try await get("/api/v2/pairing"))
         try payload.validate(requireAddress: false)
         return payload
     }

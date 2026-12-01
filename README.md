@@ -137,9 +137,9 @@ scripts/demo.sh phone
 The laptop serves the API and the pages on `127.0.0.1:8791`, the same API with
 TLS on port 8792 of every LAN address for the app, and an ngrok tunnel to port
 8791 for the browser. It opens the presenter page at
-`http://127.0.0.1:8791/screen`, which shows one QR code for the app, one for
-the capture page behind "Use a browser instead", and every capture as it
-arrives. macOS may ask whether `provenance` can accept incoming
+`http://127.0.0.1:8791/screen`, which shows the app's pairing payload as a QR
+code, the capture page's QR code behind "Use a browser instead", and every
+capture as it arrives. macOS may ask whether `provenance` can accept incoming
 connections; the app needs that.
 
 With the app (recommended):
@@ -150,11 +150,13 @@ With the app (recommended):
    team. An iPhone signed with a free Personal Team needs the steps in
    [ios/README.md](ios/README.md#on-an-iphone) once, and a new install from
    Xcode every 7 days.
-2. Pair. On an iPhone on the same Wi-Fi as the laptop, scan the large QR code.
-   The Simulator fetches the same payload from
-   `http://127.0.0.1:8791/api/v2/pairing` by itself. The app then downloads the
-   location prover's parameters from the laptop and checks their SHA-256
-   against the QR code.
+2. Connect. The app has no QR scanner. The Simulator fetches the pairing
+   payload from `http://127.0.0.1:8791/api/v2/pairing` by itself and pairs
+   with this laptop. A device build registers with the first server in
+   `ios/ProvenanceCapture/Resources/servers.json` instead, with App Attest
+   (see [ios/README.md](ios/README.md#registering-with-a-server)). The app
+   then downloads the location prover's parameters and checks their SHA-256
+   against the digests the server gave it.
 3. Take a photo (the Simulator uses a bundled photo and Xcode's simulated
    location), choose the rectangle to publish and the size of the cell, then
    tap Sign and send. The phone computes the fingerprint, the cell, the
@@ -282,7 +284,7 @@ is for the laptop.
 capture page. The TLS certificate is issued again at each start for the
 laptop's current LAN addresses from a key kept in `.provenance/tls/`; the app
 pins the SHA-256 of that key's SubjectPublicKeyInfo, so the pin survives a
-change of network. The app's QR code names those LAN addresses; `--app-url
+change of network. The app's pairing payload names those LAN addresses; `--app-url
 https://<host>:8792` (repeatable) adds one no interface carries, such as a
 cloud instance's public IP behind NAT, and the app tries it first. Browsers
 only allow the camera and geolocation over HTTPS,
@@ -293,17 +295,18 @@ browser does not send to any server. Unless `--no-publish` is given, the
 server publishes each accepted upload in the background, one proof at a time,
 and verifies the result as a reader would. `--app-id TEAMID.BUNDLE_ID` (or
 `PROVENANCE_APP_ID`) makes it check the App Attest attestation an iPhone
-sends when it pairs ([crates/app-attest](crates/app-attest/README.md));
+sends when it pairs or registers ([crates/app-attest](crates/app-attest/README.md));
 without it, attestations are not checked and the key pairs as declared.
 `--require-attestation` refuses a `secure-enclave` pairing that carries
-none. `--open-registration` lets an iPhone add its key without the QR code,
+none. `--open-registration` lets an iPhone add its key without pairing,
 through `/api/v2/challenge` and `/api/v2/register`, as the servers in
 [deploy](deploy/README.md) do. The app then has the server's address and pin
 built in. With `--devicecheck-key-id` and the `.p8` key in
 `PROVENANCE_DEVICECHECK_KEY`, registration also asks Apple for the risk
 metric and refuses a device above `--max-risk-metric` (10).
 
-The app's QR code holds JSON:
+The app's pairing payload, which the presenter page also draws as a QR code,
+holds JSON:
 `{"v":1,"urls":["https://<lan-ip>:8792",...],"pin":"<hex>","token":"<hex>","params":{"proving.key":"<sha256>","circuit.r1cs":"<sha256>"}}`.
 The token is 128 random bits, single use, and expires after 5 minutes. Every
 refused pairing (wrong, used or expired token, or a signature that does not
@@ -321,10 +324,9 @@ served to anything but a Local request.
 
 | Call | Only | Effect |
 | --- | --- | --- |
-| `GET /api/v2/pairing` | Local | The app's QR payload as JSON, with an `X-Expires-In` header in seconds. The Simulator reads it here instead of scanning |
-| `GET /api/v2/session` | Local | The same payload as `{"qr", "expires_in"}`, for clients that predate `/api/v2/pairing` |
+| `GET /api/v2/pairing` | Local | The app's pairing payload as JSON, with an `X-Expires-In` header in seconds. The Simulator reads it here |
 | `POST /api/v2/pair` | Direct | Adds the app's key when `token` is the current one and `signature` (base64 DER ECDSA P-256 SHA-256 over the token's UTF-8 bytes) verifies under `public_key` (PEM SPKI). Records `kind` (`secure-enclave` or `software`, as the app declares it) and `name`. An optional `attestation: {key_id, object}` (base64, from `DCAppAttestService`) over SHA-256 of `io.github.c2pa-thesis.pair.v2\n<token>\n<device id>` is verified when `--app-id` is set, and a failed one refuses the pairing and keeps the token. Answers `{device, kind, note}` |
-| `GET /api/v2/server` | | `{v, urls, params, registration}`: the QR payload without the token and the pin, plus whether registration is open, for an app that registers instead of scanning |
+| `GET /api/v2/server` | | `{v, urls, params, registration}`: the pairing payload without the token and the pin, plus whether registration is open, for an app that registers instead of pairing |
 | `POST /api/v2/challenge` | | With `--open-registration`, 32 random bytes in base64, single use, for 5 minutes, at most 1000 pending (429 above). 404 without it |
 | `POST /api/v2/register` | | With `--open-registration`, adds the app's key when `challenge` is pending, `signature` verifies over the challenge's UTF-8 bytes, and `attestation` verifies over SHA-256 of `io.github.c2pa-thesis.register.v1\n<challenge>\n<device id>`. The challenge is spent on the first attempt. Refuses validation categories other than 2, 3 and 4, an App Attest key that registered another receipt key, and, with a DeviceCheck key, a risk metric above the ceiling. Answers `{device, kind, note}`. While registration is open, each device may upload 10 captures an hour and uploads are refused (429) while 4 wait for a proof |
 | `GET /api/params/location/{proving.key,circuit.r1cs}` | | The public Groth16 parameters the app proves with, with range requests |
@@ -532,8 +534,8 @@ lists the `c2pa.orientation` action, next to `c2pa.cropped`.
   commitment.
 - **Both setups are single-party.** Whoever runs `provenance setup` could keep
   the trapdoors and forge either proof. The app proves with parameters it
-  downloads from the laptop, checked only against the digests in the QR code
-  the same laptop shows, or that `GET /api/v2/server` returns over the
+  downloads from the laptop, checked only against the digests in the pairing
+  payload the same laptop serves, or that `GET /api/v2/server` returns over the
   connection pinned to the key built into the app.
 - **The receipt signs neither the cell nor the resolution.** The device signs
   the fingerprint, the envelope, the time and its key id. The cell, the

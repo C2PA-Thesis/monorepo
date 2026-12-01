@@ -704,11 +704,7 @@ impl Ui {
         let (kind, name, paired_at) = match &device.info {
             Some(info) => (info.shown(), info.name.as_str(), info.paired_at.as_str()),
             None if laptop => ("laptop".to_string(), "this laptop", ""),
-            None => (
-                "unknown".to_string(),
-                "",
-                "paired before kinds were recorded",
-            ),
+            None => ("unknown".to_string(), "", "no kind recorded"),
         };
         println!(
             "  {}  {kind:<38}  {name:<20}  {}",

@@ -149,7 +149,7 @@ impl Workspace {
         let devices = self.devices();
         let device = self.device_key()?;
         let id = device.id()?;
-        // A home set up before sidecars existed gets one, so the presenter
+        // A trusted laptop key without a sidecar gets one, so the presenter
         // shows the key as the laptop's.
         step(
             on,

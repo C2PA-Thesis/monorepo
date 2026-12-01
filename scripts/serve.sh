@@ -43,7 +43,7 @@ done
 
 screen="http://127.0.0.1:$PORT/screen"
 say "presenter page: $screen"
-echo "    app: scan the large QR code in Provenance Capture; it connects over TLS to"
+echo "    app: nothing to scan; the pairing payload sends the Simulator over TLS to"
 # The same addresses serve puts in the QR code: not loopback, not link-local.
 lan_ips="$(ifconfig 2>/dev/null | awk '$1 == "inet" && $2 !~ /^(127\.|169\.254\.)/ { print $2 }' | sort -u)"
 if [ -n "$lan_ips" ]; then

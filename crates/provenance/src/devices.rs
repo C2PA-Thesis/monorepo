@@ -89,7 +89,7 @@ pub struct Attested {
 #[derive(Clone, Debug, Serialize)]
 pub struct Device {
     pub id: String,
-    /// Missing for keys trusted before sidecars existed.
+    /// Missing for a key trusted without a sidecar.
     #[serde(flatten)]
     pub info: Option<DeviceInfo>,
 }

@@ -30,7 +30,7 @@ use provenance::{
     location::LocationProof,
     manifest, publish,
     receipt::DeviceKey,
-    serve::{self, Accepted, AppSession, Lan, PhoneProof, ProofUpload, Server, Upload},
+    serve::{self, Accepted, AppQr, Lan, PhoneProof, ProofUpload, Server, Upload},
     verify::Check,
     Workspace,
 };
@@ -425,12 +425,6 @@ fn test_lan() -> Lan {
     }
 }
 
-async fn app_session(router: &Router) -> AppSession {
-    let (status, body) = get_json(router, "/api/v2/session", true).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    serde_json::from_value(body).unwrap()
-}
-
 /// `GET /api/v2/pairing` from the laptop: the raw body, which the QR code
 /// holds as is, and the seconds its token has left.
 async fn app_pairing(router: &Router) -> (String, u64) {
@@ -447,6 +441,10 @@ async fn app_pairing(router: &Router) -> (String, u64) {
         .unwrap();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
     (String::from_utf8(bytes.to_vec()).unwrap(), expires_in)
+}
+
+async fn app_qr(router: &Router) -> AppQr {
+    serde_json::from_str(&app_pairing(router).await.0).unwrap()
 }
 
 fn location_proof_cli(home: &Path) -> PathBuf {
@@ -470,22 +468,21 @@ async fn pairs_the_app_with_a_single_use_token_and_proof_of_possession() {
     let laptop = router
         .clone()
         .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50000))));
-    for path in ["/api/v2/pairing", "/api/v2/session"] {
-        let (status, _) = get(&router, path, false).await;
-        assert_eq!(
-            status,
-            StatusCode::FORBIDDEN,
-            "{path}: the token went through the tunnel"
-        );
-        let (status, _) = get(&lan_peer, path, true).await;
-        assert_eq!(
-            status,
-            StatusCode::FORBIDDEN,
-            "{path}: a phone on the network claimed to be the laptop"
-        );
-        let (status, _) = get(&laptop, path, true).await;
-        assert_eq!(status, StatusCode::OK, "{path}");
-    }
+    let path = "/api/v2/pairing";
+    let (status, _) = get(&router, path, false).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "the token went through the tunnel"
+    );
+    let (status, _) = get(&lan_peer, path, true).await;
+    assert_eq!(
+        status,
+        StatusCode::FORBIDDEN,
+        "a phone on the network claimed to be the laptop"
+    );
+    let (status, _) = get(&laptop, path, true).await;
+    assert_eq!(status, StatusCode::OK);
 
     // The bare payload of the wire format, in its key order, and nothing else.
     let (payload, expires_in) = app_pairing(&router).await;
@@ -506,15 +503,14 @@ async fn pairs_the_app_with_a_single_use_token_and_proof_of_possession() {
     for digest in qr["params"].as_object().unwrap().values() {
         assert_eq!(digest.as_str().unwrap().len(), 64);
     }
-    let session = app_session(&router).await;
-    assert_eq!(serde_json::to_string(&session.qr).unwrap(), payload);
+    let app: AppQr = serde_json::from_str(&payload).unwrap();
+    assert_eq!(serde_json::to_string(&app).unwrap(), payload);
 
-    let qr = serde_json::to_value(&session.qr).unwrap();
+    let qr = serde_json::to_value(&app).unwrap();
     assert_eq!(qr["v"], 1);
     assert_eq!(qr["urls"], json!(["https://192.0.2.10:8792"]));
     assert_eq!(qr["pin"], "ab".repeat(32));
-    assert_eq!(session.qr.token.len(), 32);
-    assert!(session.expires_in > 290 && session.expires_in <= 300);
+    assert_eq!(app.token.len(), 32);
     let keys: Vec<&String> = qr["params"].as_object().unwrap().keys().collect();
     assert_eq!(
         keys,
@@ -523,7 +519,7 @@ async fn pairs_the_app_with_a_single_use_token_and_proof_of_possession() {
 
     let dir = tempfile::tempdir().unwrap();
     let (key, device) = app_key(dir.path());
-    let token = session.qr.token.clone();
+    let token = app.token.clone();
     assert_eq!(qr["token"], token.as_str());
 
     let (status, body) = post(
@@ -546,7 +542,7 @@ async fn pairs_the_app_with_a_single_use_token_and_proof_of_possession() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(error_of(&body).contains("kind must be"), "{body}");
     assert_eq!(
-        app_session(&router).await.qr.token,
+        app_qr(&router).await.token,
         token,
         "two refusals replaced the token"
     );
@@ -597,7 +593,7 @@ async fn pairs_the_app_with_a_single_use_token_and_proof_of_possession() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(error_of(&body).contains("used already"), "{body}");
     assert_ne!(
-        app_session(&router).await.qr.token,
+        app_qr(&router).await.token,
         token,
         "the token was not replaced once used"
     );
@@ -622,7 +618,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
     let dir = tempfile::tempdir().unwrap();
     let (key, _) = app_key(dir.path());
 
-    let token = app_session(&router).await.qr.token;
+    let token = app_qr(&router).await.token;
     tokio::time::sleep(Duration::from_millis(500)).await;
     let (status, body) = post(
         &router,
@@ -633,7 +629,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(error_of(&body).contains("expired"), "{body}");
     assert_ne!(
-        app_session(&router).await.qr.token,
+        app_qr(&router).await.token,
         token,
         "an expired token was shown again"
     );
@@ -642,7 +638,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
         Server::new(Workspace::new(home.path()), captures.path().to_path_buf()).lan(test_lan()),
     )
     .router(None);
-    let token = app_session(&router).await.qr.token;
+    let token = app_qr(&router).await.token;
     let wrong = "0".repeat(32);
 
     // Attempts from the internet are refused before they count, so they
@@ -660,7 +656,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
     assert_eq!(
-        app_session(&router).await.qr.token,
+        app_qr(&router).await.token,
         token,
         "attempts through the tunnel replaced the token"
     );
@@ -674,7 +670,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(error_of(&body).contains("unknown variant"), "{body}");
-    assert_eq!(app_session(&router).await.qr.token, token);
+    assert_eq!(app_qr(&router).await.token, token);
     for attempt in 1..=serve::PAIRING_ATTEMPTS {
         let (status, body) = post(
             &router,
@@ -684,7 +680,7 @@ async fn expires_tokens_and_replaces_one_after_five_refusals() {
         .await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert!(error_of(&body).contains("wrong"), "{body}");
-        let shown = app_session(&router).await.qr.token;
+        let shown = app_qr(&router).await.token;
         match attempt < serve::PAIRING_ATTEMPTS {
             true => assert_eq!(shown, token, "replaced after {attempt} refusals"),
             false => assert_ne!(shown, token, "kept after {attempt} refusals"),
@@ -764,7 +760,7 @@ async fn publishes_a_location_proof_made_on_the_phone_without_its_secrets() {
 
     let dir = tempfile::tempdir().unwrap();
     let (key, device) = app_key(dir.path());
-    let token = app_session(&router).await.qr.token;
+    let token = app_qr(&router).await.token;
     let (status, body) = post(
         &router,
         "/api/v2/pair",
@@ -1198,14 +1194,12 @@ fn serves_the_app_over_tls_with_the_pinned_key() {
         String::from_utf8_lossy(&output.stdout),
         r#"{"trusted":false}"#
     );
-    // The pairing routes answer on the laptop over TLS too, and the
+    // The pairing route answers on the laptop over TLS too, and the
     // certificate names localhost.
     let output = curl(&pin, "/api/v2/pairing");
     let payload: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(payload["pin"], tls.pin.as_str(), "{payload}");
-    let output = curl(&pin, "/api/v2/session");
-    let session: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(session["qr"]["pin"], tls.pin.as_str(), "{session}");
+
     let wrong = format!("sha256//{}", BASE64.encode([0u8; 32]));
     let output = curl(&wrong, "/api/devices/00");
     assert!(!output.status.success(), "curl accepted another key");
